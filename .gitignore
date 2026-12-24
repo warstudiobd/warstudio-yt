@@ -1,2 +1,14 @@
-fallbacks/
+
+# Backups, secrets, local DBs, logs, cache
+*.bak
+*.bak.*
+*.db
+*.log
 .env
+.env*
+__pycache__/
+client_secret.json
+credentials.json
+fallbacks/
+output/
+token.json
