@@ -140,7 +140,14 @@ def fetch_stock_videos(query: str, count: int = 3):
             url = "https://pixabay.com/api/videos/?" + urllib.parse.urlencode({
                 "key": pixabay_key, "q": query, "per_page": max(count, 3)
             })
-            with urllib.request.urlopen(url, timeout=25) as resp:
+            req = urllib.request.Request(
+                url,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Linux; Android 14) WarStudioYT/1.0",
+                    "Accept": "application/json",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=25) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             for i, hit in enumerate(data.get("hits", [])[:count]):
                 mp4 = (hit.get("videos") or {}).get("medium") or (hit.get("videos") or {}).get("large")
@@ -157,6 +164,16 @@ def fetch_stock_videos(query: str, count: int = 3):
     if existing:
         random.shuffle(existing)
         return existing[:count]
+    # Secondary fallback: reuse any rendered mp4 in out/ or sample assets from fallbacks/
+    alt_videos = sorted(Path("out").glob("video_*.mp4"))
+    if alt_videos:
+        random.shuffle(alt_videos)
+        return alt_videos[:count]
+    try:
+        from fallback_chain import resolve_fallback_plan
+        resolve_fallback_plan(query, Path("out"))
+    except Exception:
+        pass
     return []
 
 def build_animated_stock_clip(audio_path: str, out_video: str, topic: str = "horror"):
