@@ -305,16 +305,27 @@ CATEGORY = (os.getenv("CATEGORY") or "horror").strip().lower() or "horror"
 
 
 def _load_category_config(category: str) -> dict:
-    """Read prompts/<category>_shorts.json next to this script (best effort)."""
-    path = Path(__file__).resolve().parent / "prompts" / f"{category}_shorts.json"
-    if not path.exists():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except Exception as exc:  # noqa: BLE001
-        print(f"[WARN] could not read category config {path.name}: {exc}", flush=True)
-        return {}
+    """Read the category config next to this script (best effort).
+
+    Both naming styles are accepted — ``prompts/<category>.json`` first, then
+    ``prompts/<category>_shorts.json`` — because long-form categories are not
+    shorts and should not need the suffix to be found.
+    """
+    prompts_dir = Path(__file__).resolve().parent / "prompts"
+    for name in (f"{category}.json", f"{category}_shorts.json"):
+        path = prompts_dir / name
+        if not path.exists():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+            print(f"[WARN] category config {name} is not a JSON object", flush=True)
+            return {}
+        except Exception as exc:  # noqa: BLE001
+            print(f"[WARN] could not read category config {path.name}: {exc}", flush=True)
+            return {}
+    return {}
 
 
 CATEGORY_CONFIG = _load_category_config(CATEGORY)
