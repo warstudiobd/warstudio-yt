@@ -84,6 +84,10 @@ python3 scripts/prompt_helper.py --context "Previous episode: The Signal"
 
 Vercel-এ `.env.local` আপলোড করার দরকার নেই; env মানগুলো Vercel dashboard থেকে দিন।
 
+## Cold start ও keep-alive
+
+Free-tier Supabase প্রজেক্ট **~১ সপ্তাহ নিষ্ক্রিয় থাকলে pause** হয়ে যায়; pause থেকে resume করতে ৩০–৬০ সেকেন্ড লাগতে পারে, আর সেই সময় ড্যাশবোর্ড loading state-এ আটকে থাকতে পারে ("site loading not show")। এটি এড়াতে `vercel.json`-এ একটি **দৈনিক cron** (`/api/keepalive`) রাখা হয়েছে যা প্রতিদিন Supabase-কে একটি হালকা read query করে DB warm রাখে। CRON_SECRET সেট করলে শুধু Vercel-এর cron রিকোয়েস্ট গ্রহণযোগ্য হয়।
+
 ## Sync helper (reference)
 
 `scripts/sync_stub.py` মূল `run_daily.py`-এর বিকল্প নয় এবং সেটিকে import করে না। এটি একটি row upsert করার উদাহরণ; id না দিলে নতুন UUID তৈরি হয়, একই id দিলে সেই row update হয়।
