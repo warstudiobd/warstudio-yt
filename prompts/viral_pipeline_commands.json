@@ -1,0 +1,19 @@
+{
+  "channel": "warstudio-yt",
+  "mode": "auto_ai_generation",
+  "language": "bn",
+  "commands": {
+    "/idea": "Generate 1 original Bangla psychological thriller / horror short concept with a twist.",
+    "/hook": "Write a 3-second spoken + on-screen hook that creates immediate curiosity.",
+    "/script": "Write a 45-50s voiceover script with build-up, tension, twist, and loop ending.",
+    "/storyboard": "Create a scene-by-scene table/list with timestamp, visual prompt, SFX, and on-screen text.",
+    "/caption": "Write a short engaging caption + relevant Bangla/English horror hashtags."
+  },
+  "output_contract": [
+    "/idea",
+    "/hook",
+    "/script",
+    "/storyboard",
+    "/caption"
+  ]
+}
