@@ -421,11 +421,21 @@ if _longform.is_longform(CATEGORY_CONFIG):
     except Exception as _lf_err:  # noqa: BLE001
         print(f"[WARN] longform generation failed, retrying as a single call: {_lf_err}", flush=True)
     if data:
+        words = len(str(data.get("script", "")).split())
         print(
             f"[LONGFORM] {data.get('chapters_written')}/{data.get('chapters_planned')} chapters, "
-            f"{len(str(data.get('script', '')).split())} words",
+            f"{words} words",
             flush=True,
         )
+        # GitHub Actions turns this into an annotation, so the outcome is
+        # readable from the run summary without downloading the logs.
+        print(
+            f"::notice title=Longform::{data.get('chapters_written')}/"
+            f"{data.get('chapters_planned')} chapters, {words} words",
+            flush=True,
+        )
+    else:
+        print("::notice title=Longform::chapter generation failed — fell back to a single call", flush=True)
 
 if data is None:
     raw_text = generate_text(prompt, json_mode=True)
