@@ -15,6 +15,7 @@ import { LatestEpisodeCard } from "./episode-card";
 import { DuplicateWarning } from "./duplicate-warning";
 import { EmptyState, EpisodeTable, ErrorState, LoadingState } from "./episode-table";
 import { PromptStudio } from "./prompt-studio";
+import { TeamTab } from "./team-tab";
 import { WorkflowCard } from "./workflow-card";
 import {
   AlertTriangleIcon,
@@ -123,6 +124,7 @@ export function Dashboard() {
           <a href="#episodes">Episodes</a>
           <a href="#prompts">Prompts</a>
           <a href="#pipeline">Pipeline</a>
+          <a href="#team">Team</a>
         </nav>
         <div className="header-status"><span className="header-status-dot" />Cloud pipeline</div>
       </header>
@@ -206,6 +208,8 @@ export function Dashboard() {
           </div>
           <div className="security-note"><ShieldIcon /><div><strong>নিরাপদভাবে সংযুক্ত</strong><p>ব্রাউজারে শুধু public anon key যায়; Supabase RLS শুধু read access দেয়। Service-role key কখনো ক্লায়েন্ট কোডে রাখবেন না।</p></div><a href="https://github.com/warstudiobd/warstudio-yt" target="_blank" rel="noreferrer noopener">View repository <ArrowUpRightIcon /></a></div>
         </section>
+
+        <TeamTab />
       </main>
 
       <footer className="site-footer"><div className="brand"><span className="brand-mark"><PlayIcon /></span><span className="brand-name">Warstudio <strong>YT</strong></span></div><p>Built for a calmer, clearer publishing workflow.</p><span>Supabase + Next.js + GitHub Actions</span></footer>

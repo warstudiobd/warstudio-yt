@@ -7,8 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/videos.test.ts tests/prompts.test.ts && python3 -m unittest discover -s tests -p 'test_*.py'",
-    "test:web": "tsx --test tests/videos.test.ts tests/prompts.test.ts",
+    "test": "tsx --test tests/videos.test.ts tests/prompts.test.ts tests/team.test.ts && python3 -m unittest discover -s tests -p 'test_*.py'",
+    "test:web": "tsx --test tests/videos.test.ts tests/prompts.test.ts tests/team.test.ts",
     "test:python": "python3 -m unittest discover -s tests -p 'test_*.py'"
   },
   "dependencies": {
