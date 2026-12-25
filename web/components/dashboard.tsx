@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SUPABASE_CLIENT_ERROR, supabase } from "@/lib/supabase";
 import {
+  CATEGORY_OPTIONS,
   STATUS_OPTIONS,
   filterVideos,
   findDuplicateGroups,
   getLatestVideo,
+  videoCategory,
+  type CategoryFilter,
   type StatusFilter,
   type Video,
 } from "@/lib/videos";
@@ -43,6 +46,7 @@ export function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [search, setSearch] = useState("");
   const [workflow, setWorkflow] = useState<WorkflowResponse | null>(null);
   const [workflowLoading, setWorkflowLoading] = useState(true);
@@ -102,13 +106,16 @@ export function Dashboard() {
 
   const latestVideo = useMemo(() => getLatestVideo(videos), [videos]);
   const duplicateGroups = useMemo(() => findDuplicateGroups(videos), [videos]);
-  const filteredVideos = useMemo(() => filterVideos(videos, statusFilter, search), [videos, statusFilter, search]);
-  const hasActiveFilters = statusFilter !== "all" || search.trim().length > 0;
+  const filteredVideos = useMemo(() => filterVideos(videos, statusFilter, search, categoryFilter), [videos, statusFilter, search, categoryFilter]);
+  const hasActiveFilters = statusFilter !== "all" || categoryFilter !== "all" || search.trim().length > 0;
   const publishedCount = videos.filter((video) => video.status === "published").length;
   const activeCount = videos.filter((video) => video.status === "processing" || video.status === "queued").length;
   const failedCount = videos.filter((video) => video.status === "failed").length;
+  const categoryCount = (value: CategoryFilter) =>
+    value === "all" ? videos.length : videos.filter((video) => videoCategory(video) === value).length;
   const clearFilters = () => {
     setStatusFilter("all");
+    setCategoryFilter("all");
     setSearch("");
   };
 
@@ -183,12 +190,21 @@ export function Dashboard() {
           <DuplicateWarning groups={duplicateGroups} />
           <div className="library-panel">
             <div className="library-toolbar">
-              <div className="filter-tabs" role="group" aria-label="Filter episodes by status">
-                {STATUS_OPTIONS.map((option) => (
-                  <button className={statusFilter === option.value ? "filter-tab filter-tab-active" : "filter-tab"} type="button" key={option.value} onClick={() => setStatusFilter(option.value)} aria-pressed={statusFilter === option.value}>
-                    {option.label}<span>{option.value === "all" ? videos.length : videos.filter((video) => video.status === option.value).length}</span>
-                  </button>
-                ))}
+              <div className="library-filters">
+                <div className="filter-tabs" role="group" aria-label="Filter episodes by status">
+                  {STATUS_OPTIONS.map((option) => (
+                    <button className={statusFilter === option.value ? "filter-tab filter-tab-active" : "filter-tab"} type="button" key={option.value} onClick={() => setStatusFilter(option.value)} aria-pressed={statusFilter === option.value}>
+                      {option.label}<span>{option.value === "all" ? videos.length : videos.filter((video) => video.status === option.value).length}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="filter-tabs filter-tabs-category" role="group" aria-label="Filter episodes by category">
+                  {CATEGORY_OPTIONS.map((option) => (
+                    <button className={categoryFilter === option.value ? "filter-tab filter-tab-active" : "filter-tab"} type="button" key={option.value} onClick={() => setCategoryFilter(option.value)} aria-pressed={categoryFilter === option.value}>
+                      {option.label}<span>{categoryCount(option.value)}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
               <label className="search-box"><SearchIcon /><span className="sr-only">Search episodes</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, episode or ID…" />{search ? <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><XIcon /></button> : null}</label>
             </div>

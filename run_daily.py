@@ -316,10 +316,15 @@ def init_db():
                 last_updated TEXT NOT NULL
             )
         """)
+        # Category support: add the column on databases created before it existed.
+        try:
+            conn.execute("ALTER TABLE progress ADD COLUMN category TEXT NOT NULL DEFAULT 'horror'")
+        except sqlite3.OperationalError:
+            pass  # column already present
         row = conn.execute("SELECT episode FROM progress WHERE id=1").fetchone()
         if not row:
             conn.execute(
-                "INSERT INTO progress VALUES (1, 1, 'horror', ?)",
+                "INSERT INTO progress (id, episode, genre, last_updated) VALUES (1, 1, 'horror', ?)",
                 (datetime.now().isoformat(),),
             )
             conn.commit()
@@ -332,17 +337,53 @@ with sqlite3.connect(DB_PATH) as conn:
 genres = ["horror", "horror", "psychopath", "horror", "thriller", "psychopath"]
 target_genre = genres[(ep_num - 1) % len(genres)]
 
-prompt = f"""
-তুমি War Studio ইউটিউব চ্যানেলের প্রধান হরর ও সাইকোপ্যাথিক স্টোরি রাইটার।
+# --- Category support -------------------------------------------------------
+# CATEGORY selects which prompt config drives generation. "horror" (default)
+# keeps the original prompt; any other category loads prompts/<category>_shorts.json
+# when present. The render/upload path below is unchanged — category only
+# influences the prompt text and the metadata tags.
+CATEGORY = (os.getenv("CATEGORY") or "horror").strip().lower() or "horror"
+
+
+def _load_category_config(category: str) -> dict:
+    """Read prompts/<category>_shorts.json next to this script (best effort)."""
+    path = Path(__file__).resolve().parent / "prompts" / f"{category}_shorts.json"
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception as exc:  # noqa: BLE001
+        print(f"[WARN] could not read category config {path.name}: {exc}", flush=True)
+        return {}
+
+
+CATEGORY_CONFIG = _load_category_config(CATEGORY)
+
+
+def build_prompt(category: str, config: dict, ep_num: int, genre: str) -> str:
+    """Compose the generation prompt, honouring a category config when present."""
+    idea = (config.get("commands") or {}).get("/idea", "")
+    if category != "horror" and idea:
+        intro = f"তুমি {config.get('channel', 'War Studio')} চ্যানেলের স্টোরি রাইটার।"
+        body = idea
+    else:
+        intro = "তুমি War Studio ইউটিউব চ্যানেলের প্রধান হরর ও সাইকোপ্যাথিক স্টোরি রাইটার।"
+        body = "একটি গা ছমছমে, রুদ্ধশ্বাস ও মনস্তাত্ত্বিক বাংলা গল্প লেখো। শুরুতে শক্তিশালী হুক থাকবে।"
+    return f"""{intro}
 পর্ব: {ep_num}
-জনরা: {target_genre}
-একটি গা ছমছমে, রুদ্ধশ্বাস ও মনস্তাত্ত্বিক বাংলা গল্প লেখো। শুরুতে শক্তিশালী হুক থাকবে।
+জনরা: {genre}
+{body}
 শুধু JSON দাও:
 {{
   "title": "বাংলা টাইটেল",
   "script": "সম্পূর্ণ বাংলা স্ক্রিপ্ট"
 }}
 """
+
+
+prompt = build_prompt(CATEGORY, CATEGORY_CONFIG, ep_num, target_genre)
+print(f"[CATEGORY] {CATEGORY} (config={'yes' if CATEGORY_CONFIG else 'no'})", flush=True)
 
 import time as _time
 _model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
@@ -486,8 +527,14 @@ elif bg_img and Path(bg_img).exists():
 else:
     build_animated_stock_clip(str(_aud), str(mp4_path), topic='horror')
 
-tags = f"bangla_horror,psychopath,story,warstudio,ep_{ep_num},{target_genre}"
-desc = f"War Studio হরর ও সাইকো সিরিজ | পর্ব {ep_num}\n\n{script_text}"
+if CATEGORY != "horror":
+    tags = f"kids,family_friendly,{CATEGORY},story,warstudio,ep_{ep_num},{target_genre}"
+else:
+    tags = f"bangla_horror,psychopath,story,warstudio,ep_{ep_num},{target_genre}"
+if CATEGORY != "horror":
+    desc = f"{CATEGORY_CONFIG.get('channel', 'War Studio')} | পর্ব {ep_num}\n\n{script_text}"
+else:
+    desc = f"War Studio হরর ও সাইকো সিরিজ | পর্ব {ep_num}\n\n{script_text}"
 
 yt_ok = False
 try:
@@ -519,8 +566,8 @@ if not (yt_ok or fb_ok):
 if yt_ok or fb_ok:
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
-            "UPDATE progress SET episode=?, genre=?, last_updated=? WHERE id=1",
-            (ep_num + 1, target_genre, datetime.now().isoformat()),
+            "UPDATE progress SET episode=?, genre=?, category=?, last_updated=? WHERE id=1",
+            (ep_num + 1, target_genre, CATEGORY, datetime.now().isoformat()),
         )
         conn.commit()
 

@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import {
+  KIDS_SHERU_CONFIG,
   OUTPUT_CONTRACT,
   PROMPT_LANGUAGE,
   PROMPT_MODE,
@@ -65,10 +66,20 @@ export function PromptStudio() {
             ক্যাপশন। প্রিসেট ক্লিক করে প্রম্পট দেখুন বা পুরো চেইন কপি করুন।
           </p>
         </div>
-        <button className="button button-ghost button-small" type="button" onClick={() => void copy(chain, "chain")}>
-          {copied === "chain" ? <CheckIcon /> : <CopyIcon />}
-          {copied === "chain" ? "Copied chain" : "Copy full chain"}
-        </button>
+        <div className="prompt-header-actions">
+          <span
+            className="batch-badge"
+            title={`${KIDS_SHERU_CONFIG.channel} · ${KIDS_SHERU_CONFIG.audience} · ${KIDS_SHERU_CONFIG.aspectRatio} · ${KIDS_SHERU_CONFIG.durationSecRange[0]}-${KIDS_SHERU_CONFIG.durationSecRange[1]}s`}
+          >
+            <span className="batch-badge-label">{KIDS_SHERU_CONFIG.label}</span>
+            <strong>{KIDS_SHERU_CONFIG.batchSizePerRun}</strong>
+            <span className="batch-badge-unit">shorts / run</span>
+          </span>
+          <button className="button button-ghost button-small" type="button" onClick={() => void copy(chain, "chain")}>
+            {copied === "chain" ? <CheckIcon /> : <CopyIcon />}
+            {copied === "chain" ? "Copied chain" : "Copy full chain"}
+          </button>
+        </div>
       </div>
 
       <div className="prompt-flow" role="list" aria-label="Prompt output contract order">

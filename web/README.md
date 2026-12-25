@@ -70,6 +70,19 @@ python3 scripts/prompt_helper.py --context "Previous episode: The Signal"
 
 সদস্য যোগ করতে (server-side, service-role key দিয়ে) `sync_stub.py`-এর মতো একটি upsert helper ব্যবহার করা যেতে পারে, অথবা Supabase Table Editor থেকে সরাসরি row যোগ করা যায়। `avatar_url` দিলে ছবি দেখায়, না থাকলে নামের initials avatar দেখায়।
 
+## Category ফিল্টার ও batch size
+
+এপিসোড লাইব্রেরিতে **Category** ফিল্টার ট্যাব রয়েছে — `All` / `Horror` / `Kids Sheru`। মূল চ্যানেলটি `horror`; পরিবারের জন্য নিরাপদ **Sheru Bhai** kids shorts চ্যানেলটি `kids_sheru` (কনফিগ: [`prompts/kids_sheru_shorts.json`](../prompts/kids_sheru_shorts.json))। Prompt Studio-তে kids চ্যানেলের **`batch_size_per_run` (5)** ব্যাজ দেখানো হয়।
+
+কলামটি যোগ করতে Supabase SQL Editor-এ [`supabase/videos.sql`](supabase/videos.sql) চালান (idempotent — বিদ্যমান row গুলো `horror` ডিফল্ট পায়):
+
+```sql
+alter table public.videos
+  add column if not exists category text not null default 'horror';
+```
+
+কলামটি না থাকলেও ড্যাশবোর্ড ভাঙে না — পুরোনো row গুলো `horror` হিসেবে গণ্য হয়। `run_daily.py`-তে `CATEGORY` env দিয়ে কোনো ক্যাটাগরি নির্বাচন করা যায় (ডিফল্ট `horror`; `kids_sheru` দিলে `prompts/kids_sheru_shorts.json`-এর `/idea` প্রম্পট ব্যবহার হয়)।
+
 ## Vercel-এ ডিপ্লয়
 
 1. পরিবর্তিত `web/` সহ repository GitHub-এ push করুন।

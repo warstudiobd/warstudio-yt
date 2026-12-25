@@ -16,11 +16,21 @@ create table if not exists public.videos (
   video_url text,
   duration_sec integer check (duration_sec is null or duration_sec >= 0),
   error_message text,
+  category text not null default 'horror',
   created_at timestamptz not null default now()
 );
 
+-- Content category: 'horror' for the original channel, 'kids_sheru' for the
+-- family-safe Sheru Bhai kids shorts configured in prompts/kids_sheru_shorts.json.
+-- Rows written before this column existed keep the original horror channel.
+alter table public.videos
+  add column if not exists category text not null default 'horror';
+
 create index if not exists videos_episode_created_idx
   on public.videos (episode_number desc, created_at desc);
+
+create index if not exists videos_category_created_idx
+  on public.videos (category, created_at desc);
 
 -- The dashboard uses the public anon key. RLS deliberately exposes only SELECT;
 -- writes must use a server-side integration with the service-role key.

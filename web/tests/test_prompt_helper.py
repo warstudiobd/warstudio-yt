@@ -19,6 +19,18 @@ class PromptHelperTests(unittest.TestCase):
         self.assertEqual(contract["channel"], "warstudio-yt")
         self.assertEqual(contract["language"], "bn")
 
+    def test_kids_sheru_category_config(self):
+        """The kids category config drives the dashboard badge (batch_size_per_run)."""
+        path = Path(__file__).resolve().parents[2] / "prompts" / "kids_sheru_shorts.json"
+        self.assertTrue(path.is_file(), "prompts/kids_sheru_shorts.json must exist")
+        config = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(config["channel"], "warstudio-kids-sheru")
+        self.assertEqual(config["batch_size_per_run"], 5)
+        self.assertEqual(config["audience"], "kids_family_safe")
+        # same five-command contract as the horror channel
+        self.assertEqual(list(config["commands"].keys()), EXPECTED)
+        self.assertEqual(config["output_contract"], EXPECTED)
+
     def test_validate_order_accepts_canonical_contract(self):
         contract = prompt_helper.load_contract()
         self.assertEqual(prompt_helper.validate_order(contract), EXPECTED)

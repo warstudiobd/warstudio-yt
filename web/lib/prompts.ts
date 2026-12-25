@@ -78,6 +78,38 @@ export function isPromptCommand(value: string): value is PromptCommand {
   return (OUTPUT_CONTRACT as readonly string[]).includes(value);
 }
 
+/**
+ * Category-specific generation config. Mirrors the per-category JSON files in
+ * `prompts/` (e.g. `prompts/kids_sheru_shorts.json`) so the dashboard can show
+ * the batch size and audience without duplicating the canonical contract.
+ */
+export interface CategoryConfig {
+  id: string;
+  channel: string;
+  label: string;
+  audience: string;
+  batchSizePerRun: number;
+  aspectRatio: string;
+  durationSecRange: readonly [number, number];
+}
+
+/** Family-safe Sheru Bhai kids shorts channel (prompts/kids_sheru_shorts.json). */
+export const KIDS_SHERU_CONFIG: CategoryConfig = {
+  id: "kids_sheru",
+  channel: "warstudio-kids-sheru",
+  label: "Kids Sheru",
+  audience: "kids_family_safe",
+  batchSizePerRun: 5,
+  aspectRatio: "9:16",
+  durationSecRange: [25, 45],
+};
+
+export const CATEGORY_CONFIGS: readonly CategoryConfig[] = [KIDS_SHERU_CONFIG] as const;
+
+export function getCategoryConfig(id: string): CategoryConfig | undefined {
+  return CATEGORY_CONFIGS.find((entry) => entry.id === id);
+}
+
 export function getPreset(command: PromptCommand): PromptPreset {
   const preset = PROMPT_PRESETS.find((entry) => entry.command === command);
   if (!preset) throw new Error(`Unknown prompt command: ${command}`);
