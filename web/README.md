@@ -1,0 +1,105 @@
+# Warstudio YT Web
+
+আলাদা Next.js (App Router) + TypeScript + Tailwind CSS ওয়েবসাইট ও ড্যাশবোর্ড। এটি `run_daily.py` বা `.github/workflows/*` ব্যবহার/পরিবর্তন করে না; Supabase থেকে `public.videos` পড়ে এবং GitHub Actions-এর সর্বশেষ run দেখায়।
+
+## স্থানীয়ভাবে চালানো
+
+আগে Node.js 22+ ব্যবহার করুন।
+
+```bash
+cd web
+npm install
+cp .env.example .env.local
+# .env.local-এ আপনার Supabase public env দুটি বসান
+npm run dev
+```
+
+`.env.local` কমিট করবেন না। `NEXT_PUBLIC_*` মান ব্রাউজারে যায়, তাই এখানে শুধু Supabase URL ও **anon public key** রাখুন।
+
+## Supabase সেটআপ
+
+1. Supabase প্রজেক্টের **SQL Editor** খুলুন।
+2. [`supabase/videos.sql`](supabase/videos.sql)-এর সম্পূর্ণ SQL চালান।
+3. **Project Settings → API** থেকে Project URL ও `anon` public key নিন।
+4. `.env.local`-এ দিন:
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-public-key
+```
+
+SQL ফাইলটি `videos` টেবিল, `(episode_number desc, created_at desc)` ইনডেক্স এবং RLS তৈরি করে। RLS policy শুধু `SELECT` (`anon` ও `authenticated`)-এর জন্য খোলা; `INSERT`, `UPDATE`, `DELETE` public নয়। Service-role key কখনো `NEXT_PUBLIC_` দিয়ে শুরু করবেন না বা ক্লায়েন্ট কোডে রাখবেন না।
+
+## GitHub Actions status
+
+`/api/workflow` সার্ভার রুটটি public GitHub API থেকে `render.yml`-এর সর্বশেষ run পড়ে। ডিফল্ট repository `warstudiobd/warstudio-yt`; প্রয়োজনে `.env.local`-এ `GITHUB_REPOSITORY=owner/repo` দিন। প্রাইভেট রিপোজিটরির জন্য শুধু সার্ভারে `GITHUB_TOKEN` সেট করুন—এটি Vercel Environment Variables-এ রাখুন, কোডে বা ব্রাউজারে নয়। Token না থাকলে public repo-র status কাজ করবে; API rate limit/নেটওয়ার্ক ব্যর্থ হলে ড্যাশবোর্ড আলাদা fallback দেখাবে।
+
+ডিফল্ট cron summary বিদ্যমান workflow অনুযায়ী **প্রতিদিন 00:00 UTC** (`0 0 * * *`)।
+
+## AI Prompt Studio
+
+ড্যাশবোর্ডের **Prompt Studio** সেকশনটি [`prompts/viral_pipeline_commands.json`](../prompts/viral_pipeline_commands.json) ক্যানোনিক্যাল কন্ট্রাক্ট অনুসরণ করে। প্রতিটি গল্প এই ক্রমে AI দিয়ে অটো-জেনারেট হয়:
+
+```
+/idea → /hook → /script → /storyboard → /caption
+```
+
+প্রিসেট কার্ডে ক্লিক করলে প্রম্পট টেক্সট দেখা যায়, এবং **Copy prompt / Copy full chain** দিয়ে ক্লিপবোর্ডে কপি করা যায়। প্রিসেটের বিবরণ ক্যানোনিক্যাল JSON-এর সাথে মিল রেখে `lib/prompts.ts`-এ রাখা হয়েছে; কন্ট্রাক্ট পরিবর্তন হলে এই ফাইলটি আপডেট করুন।
+
+### Prompt helper (reference)
+
+`scripts/prompt_helper.py` রিপো রুটের ক্যানোনিক্যাল JSON পড়ে অর্ডার যাচাই করে এবং পূর্ণ প্রম্পট চেইন তৈরি করে। এটি `run_daily.py` বা `.github/workflows/*` import/পরিবর্তন করে না।
+
+```bash
+cd web
+python3 scripts/prompt_helper.py                 # পুরো চেইন
+python3 scripts/prompt_helper.py --command /idea # একটি প্রিসেট
+python3 scripts/prompt_helper.py --json          # কন্ট্রাক্ট JSON
+python3 scripts/prompt_helper.py --context "Previous episode: The Signal"
+```
+
+## Vercel-এ ডিপ্লয়
+
+1. পরিবর্তিত `web/` সহ repository GitHub-এ push করুন।
+2. Vercel-এ **Add New Project → warstudio-yt repository** নির্বাচন করুন।
+3. **Root Directory** অবশ্যগতভাবে `web` সেট করুন।
+4. Framework Preset **Next.js**, Build Command `npm run build`, Install Command `npm install` রাখুন।
+5. Environment Variables-এ দিন:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - ঐচ্ছিক: `GITHUB_REPOSITORY`, `GITHUB_TOKEN`
+6. Deploy করুন। প্রথম ডিপ্লয়ের পর `https://<your-domain>/api/workflow` খুলে Actions fallback ঠিক আছে কি না দেখুন।
+
+Vercel-এ `.env.local` আপলোড করার দরকার নেই; env মানগুলো Vercel dashboard থেকে দিন।
+
+## Sync helper (reference)
+
+`scripts/sync_stub.py` মূল `run_daily.py`-এর বিকল্প নয় এবং সেটিকে import করে না। এটি একটি row upsert করার উদাহরণ; id না দিলে নতুন UUID তৈরি হয়, একই id দিলে সেই row update হয়।
+
+```bash
+cd web
+export SUPABASE_URL="https://your-project-ref.supabase.co"
+export SUPABASE_SERVICE_ROLE_KEY="your-server-only-key"
+python3 scripts/sync_stub.py <<'JSON'
+{
+  "episode_number": 12,
+  "title": "Example episode",
+  "platform": "youtube",
+  "status": "queued",
+  "duration_sec": 600
+}
+JSON
+```
+
+Service-role env শুধু trusted server/CI-তে রাখুন। এগুলো Vercel-এর browser build environment-এ `NEXT_PUBLIC_` নামে যোগ করবেন না। বিদ্যমান Python pipeline-এ sync যুক্ত করতে চাইলে পরে আলাদা, সতর্ক সমালোচনাযোগ্য পরিবর্তন হিসেবে `upsert_video()` call যোগ করা যেতে পারে—এই কাজে সেটি করা হয়নি।
+
+## যাচাই
+
+```bash
+cd web
+npm run typecheck
+npm test
+npm run build
+```
+
+`npm test` ডুপ্লিকেট/ফিল্টার/formatting, prompt preset এবং sync helper ও prompt helper-এর unit tests চালায়। Tests বাস্তব Supabase বা GitHub API-তে অনুরোধ পাঠায় না।
