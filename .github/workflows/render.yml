@@ -112,8 +112,10 @@ jobs:
           cp "$OUT"/report_*.json artifacts/ 2>/dev/null || true
           echo "--- staged files ---"
           ls -la artifacts/ || true
-          echo "--- upload report (where it went / where not) ---"
-          cat "$OUT"/report_*.json 2>/dev/null || echo "(no report produced)"
+          # Surface the bundle contents as an annotation so it is readable from
+          # the run summary without downloading the artifact.
+          LIST=$(cd artifacts && ls -1 | tr '\n' ' ')
+          echo "::notice title=Staged bundle::${LIST:-<empty>}"
 
       - name: Upload report summary
         if: always()
@@ -122,20 +124,24 @@ jobs:
           if ls "$OUT"/report_*.json >/dev/null 2>&1; then
             for f in "$OUT"/report_*.json; do
               echo "::group::$(basename "$f")"
-              python -c "
-          import json,sys
-          r=json.load(open(sys.argv[1],encoding='utf-8'))
-          u=r.get('uploads',{})
-          yt=u.get('youtube',{}); fb=u.get('facebook',{})
-          print(f\"Episode {r.get('episode')} [{r.get('category')}] {r.get('title')}\")
-          print(f\"  YouTube : {'OK' if yt.get('ok') else 'FAILED'} - {yt.get('detail')}\")
-          print(f\"  Facebook: {'OK' if fb.get('ok') else 'FAILED'} - {fb.get('detail')}\")
-              print(f\"  manual upload required: {r.get('manual_upload_required')}\")
-              " "$f"
+              cat "$f"
               echo "::endgroup::"
+              python - "$f" <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1], encoding="utf-8"))
+          u = r.get("uploads", {})
+          yt, fb = u.get("youtube", {}), u.get("facebook", {})
+          mark = lambda d: "OK" if d.get("ok") else "FAILED"
+          msg = (f"Episode {r.get('episode')} [{r.get('category')}] {r.get('title')} | "
+                 f"YouTube: {mark(yt)} ({yt.get('detail', '')}) | "
+                 f"Facebook: {mark(fb)} ({fb.get('detail', '')}) | "
+                 f"manual upload required: {r.get('manual_upload_required')}")
+          print(f"::notice title=Upload report::{msg}")
+          PY
             done
           else
             echo "No upload report was produced in this run."
+            echo "::warning title=Upload report::No report_<stamp>.json was produced."
           fi
 
       - name: Upload rendered media (auto-deletes after 1 day)
