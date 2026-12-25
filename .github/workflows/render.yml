@@ -132,7 +132,10 @@ jobs:
           u = r.get("uploads", {})
           yt, fb = u.get("youtube", {}), u.get("facebook", {})
           mark = lambda d: "OK" if d.get("ok") else "FAILED"
+          dur = r.get("duration_sec")
+          dur_s = f"{int(dur)//60}:{int(dur)%60:02d}" if dur else "?"
           msg = (f"Episode {r.get('episode')} [{r.get('category')}] {r.get('title')} | "
+                 f"length {dur_s} ({r.get('word_count')} words) | "
                  f"YouTube: {mark(yt)} ({yt.get('detail', '')}) | "
                  f"Facebook: {mark(fb)} ({fb.get('detail', '')}) | "
                  f"manual upload required: {r.get('manual_upload_required')}")
