@@ -45,7 +45,9 @@ jobs:
       - name: Install System Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          # ffmpeg renders the video; fonts-noto-core supplies Noto Sans Bengali
+          # for thumbnails (thumbnail.py falls back to fetching the font).
+          sudo apt-get install -y ffmpeg fonts-noto-core
 
       - name: Install Python Dependencies
         run: |
@@ -98,9 +100,43 @@ jobs:
         if: always()
         run: |
           mkdir -p artifacts
-          cp "$HOME/warstudio_yt/out/"*.mp4 artifacts/ 2>/dev/null || true
-          cp "$HOME/warstudio_yt/out/"*.mp3 artifacts/ 2>/dev/null || true
+          OUT="$HOME/warstudio_yt/out"
+          cp "$OUT"/*.mp4 artifacts/ 2>/dev/null || true
+          cp "$OUT"/*.mp3 artifacts/ 2>/dev/null || true
+          # Manual-upload bundle: everything a human needs to upload by hand
+          # when the automatic upload could not run.
+          cp "$OUT"/thumb_*.jpg artifacts/ 2>/dev/null || true
+          cp "$OUT"/title_*.txt artifacts/ 2>/dev/null || true
+          cp "$OUT"/description_*.txt artifacts/ 2>/dev/null || true
+          cp "$OUT"/hashtags_*.txt artifacts/ 2>/dev/null || true
+          cp "$OUT"/report_*.json artifacts/ 2>/dev/null || true
+          echo "--- staged files ---"
           ls -la artifacts/ || true
+          echo "--- upload report (where it went / where not) ---"
+          cat "$OUT"/report_*.json 2>/dev/null || echo "(no report produced)"
+
+      - name: Upload report summary
+        if: always()
+        run: |
+          OUT="$HOME/warstudio_yt/out"
+          if ls "$OUT"/report_*.json >/dev/null 2>&1; then
+            for f in "$OUT"/report_*.json; do
+              echo "::group::$(basename "$f")"
+              python -c "
+          import json,sys
+          r=json.load(open(sys.argv[1],encoding='utf-8'))
+          u=r.get('uploads',{})
+          yt=u.get('youtube',{}); fb=u.get('facebook',{})
+          print(f\"Episode {r.get('episode')} [{r.get('category')}] {r.get('title')}\")
+          print(f\"  YouTube : {'OK' if yt.get('ok') else 'FAILED'} - {yt.get('detail')}\")
+          print(f\"  Facebook: {'OK' if fb.get('ok') else 'FAILED'} - {fb.get('detail')}\")
+              print(f\"  manual upload required: {r.get('manual_upload_required')}\")
+              " "$f"
+              echo "::endgroup::"
+            done
+          else
+            echo "No upload report was produced in this run."
+          fi
 
       - name: Upload rendered media (auto-deletes after 1 day)
         if: always()

@@ -6,21 +6,39 @@
   "batch_size_per_run": 5,
   "format": {
     "aspect_ratio": "9:16",
-    "duration_sec_range": [25, 45],
-    "tone": "friendly, playful, moral, safe_for_children"
+    "duration_sec_range": [15, 60],
+    "target_words": [70, 260],
+    "structure": "dialogue_driven_short",
+    "tone": "friendly, playful, moral, safe_for_children",
+    "notes": "শর্ট/রিলস ফরম্যাট। প্রথম ৩ সেকেন্ডেই হুক, শেষে মর্জার শেখার লাইন।"
   },
   "commands": {
     "/idea": "Generate 1 family-safe Bangla kids short concept starring Sheru Bhai (kind, clever, funny mascot/character) with a simple moral lesson.",
-    "/hook": "Write a cheerful 3-second spoken + on-screen hook for kids.",
-    "/script": "Write a 25-45s kid-friendly voiceover script with clear dialogue, fun twist, and positive ending.",
-    "/storyboard": "Create scene-by-scene bright cartoon/3D visual prompts, SFX, and big readable Bangla captions.",
-    "/caption": "Write a short family-friendly caption + kids Shorts/Reels hashtags."
+    "/hook": "প্রথম ৩ সেকেন্ডের হুক — একটি প্রশ্ন বা বিস্ময়কর ঘটনা যা বাচ্চাদের চোখ আটকে রাখে।",
+    "/script": "১৫-৬০ সেকেন্ডের ডায়ালগ-চালিত স্ক্রিপ্ট লেখো। নিচের ৭-ধাপের কাঠামো অনুসরণ করে।",
+    "/caption": "ছোট পারিবারিক-বান্ধব ক্যাপশন + শর্টস/রিলস হ্যাশট্যাগ লেখো।"
   },
-  "output_contract": [
-    "/idea",
-    "/hook",
-    "/script",
-    "/storyboard",
-    "/caption"
-  ]
+  "structure_template": [
+    "১. হুক (প্রথম ৩ সেকেন্ড) — একটি প্রশ্ন বা বিস্ময়কর ঘটনা, যেমন: 'বাবা এতগুলো গাড়ি আমাদের সঙ্গে যাবে?'",
+    "২. সেটআপ ডায়ালগ — বাবা ও ছেলের মধ্যে স্বাভাবিক, মজার কথোপকথন।",
+    "৩. সমস্যা — একটি বাধা বা অসম্ভব মনে হওয়া কাজ (ব্রিজ ভেঙে গেছে, পথ বন্ধ)।",
+    "৪. সমাধান — শেরু ভাইয়ের চ랟ারি ও বুদ্ধি; সে একটি অদ্ভুত পরিকল্পনা করে।",
+    "৫. কাউন্টডাউন — 'এক দুই তিন' — দর্শককে অপেক্ষায় রাখে।",
+    "৬. পে-অফ — 'ওয়াও বাবা!' — অসম্ভব কাজটি সম্ভব হয়ে যায়।",
+    "৭. মর্জার শেষ লাইন — 'তুমি তো সত্যিকারের রাজা' — শেখার বা অনুপ্রেরণার কথা।"
+  ],
+  "description_template": "শেরু ভাইয়ের মজার নতুন AI অ্যাডভেঞ্চার! 😂\n\nএমন আরও মজার AI ভিডিও দেখতে আমাদের চ্যানেলটি Subscribe করে পাশে থাকুন।\n\n❤️ Sheru Bhai – The Real King",
+  "hashtags": [
+    "SheruBhai",
+    "AIVideo",
+    "AIStory",
+    "FunnyVideo",
+    "Shorts",
+    "BanglaShorts",
+    "Cartoon",
+    "KidsVideo",
+    "FamilyFun",
+    "বাংলা ভিডিও"
+  ],
+  "output_contract": ["title", "script", "description", "tags"]
 }
