@@ -36,6 +36,27 @@ SQL ফাইলটি `videos` টেবিল, `(episode_number desc, created_
 
 ডিফল্ট cron summary বিদ্যমান workflow অনুযায়ী **প্রতিদিন 00:00 UTC** (`0 0 * * *`)।
 
+### ম্যানুয়ালি চালানো ও আপলোড
+
+`render.yml`-এ **Run workflow** চাপলে তিনটি ইনপুট আসে:
+
+| ইনপুট | ডিফল্ট | কাজ |
+|---|---|---|
+| `category` | `horror` | `horror` বা `kids_sheru` — কোন চ্যানেলের গল্প বানাবে |
+| `enable_uploads` | `false` | `true` দিলে Facebook-এ আপলোড হয় (`FB_PAGE_TOKEN` লাগে) |
+| `upload_youtube` | `false` | `true` দিলে YouTube-এ আপলোড হয় (`YT_TOKEN_JSON` লাগে) |
+
+**গুরুত্বপূর্ণ:** GitHub Actions রানারে কোনো ক্রেডেনশিয়াল থাকে না, তাই ডিফল্টে কোনো আপলোড হয় না — শুধু ভিডিও রেন্ডার হয়ে `rendered-media-<category>` artifact-এ যায় (১ দিন পর মুছে যায়)। সত্যিকারের আপলোড চালু করতে রিপোতে এই secrets যোগ করুন:
+
+| Secret | কী |
+|---|---|
+| `GEMINI_API_KEY` | স্ক্রিপ্ট জেনারেশন (আগে থেকেই লাগে) |
+| `YT_TOKEN_JSON` | `token.json`-এর পুরো কন্টেন্ট (YouTube OAuth) |
+| `FB_PAGE_TOKEN` | Facebook Page access token |
+| `FB_PAGE_ID` | (ঐচ্ছিক) Page ID; না দিলে `1534005119794717` |
+
+`cron_wrapper.sh` (Termux) আলাদাভাবে `~/meta_env.sh` ও `~/warstudio_yt/token.json` ব্যবহার করে — ফোনে চালালে CI secret ছাড়াই আপলোড হয়।
+
 ## AI Prompt Studio
 
 ড্যাশবোর্ডের **Prompt Studio** সেকশনটি [`prompts/viral_pipeline_commands.json`](../prompts/viral_pipeline_commands.json) ক্যানোনিক্যাল কন্ট্রাক্ট অনুসরণ করে। প্রতিটি গল্প এই ক্রমে AI দিয়ে অটো-জেনারেট হয়:
