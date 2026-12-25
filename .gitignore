@@ -1,14 +1,15 @@
-
-# Backups, secrets, local DBs, logs, cache
+.env
+.env.*
 *.bak
 *.bak.*
-*.db
-*.log
-.env
-.env*
+.backups/
 __pycache__/
-client_secret.json
-credentials.json
-fallbacks/
+*.log
+out/
 output/
+stock_videos/
+client_secret.json
 token.json
+progress.db
+series_progress.db
+warstudio_queue.db

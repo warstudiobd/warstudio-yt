@@ -135,6 +135,8 @@ def fetch_stock_videos(query: str, count: int = 3):
         except Exception as e:
             print(f"[WARN] Pexels fetch failed: {e}")
 
+    if not downloaded and existing:
+        return existing[:count]
     if not downloaded and pixabay_key:
         try:
             url = "https://pixabay.com/api/videos/?" + urllib.parse.urlencode({
@@ -301,8 +303,35 @@ for _m in dict.fromkeys(FALLBACK_MODELS):
     if raw_text is not None:
         break
 if raw_text is None:
-    raise RuntimeError("Gemini generation failed across fallback models")
+    try:
+        import re
+        from llm_fallback import generate_script_fallback
+        _fb_prompt = (
+            "Return ONLY valid JSON (no markdown) with keys: "
+            "title, hook, narration, description, tags (list of 5 strings), scene_query. "
+            "Topic: dark Bangla horror/psychological thriller short episode."
+        )
+        _fb_txt = generate_script_fallback(_fb_prompt)
+        _fb_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", _fb_txt.strip(), flags=re.I)
+        json.loads(_fb_txt)
+        raw_text = _fb_txt
+        print("[INFO] Used llm_fallback (OpenRouter/Groq) for script generation")
+    except Exception as _fb_err:
+        raise RuntimeError(f"Gemini and llm_fallback both failed: {_fb_err}")
 data = json.loads(raw_text)
+if not isinstance(data, dict):
+    data = {}
+if "script" not in data or not str(data.get("script") or "").strip():
+    data["script"] = (
+        str(data.get("narration") or data.get("hook") or data.get("title") or "").strip()
+        or "রাতের অন্ধকারে পুরোনো বাড়ির সিঁড়িতে অচেনা পায়ের শব্দ শোনা যায়।"
+    )
+data.setdefault("title", "অন্ধকারের ফিসফাস | WarStudio Horror")
+data.setdefault("hook", data["script"][:120])
+data.setdefault("description", data["script"])
+if not isinstance(data.get("tags"), list) or not data["tags"]:
+    data["tags"] = ["bangla horror", "thriller", "short film", "mystery", "warstudio"]
+data.setdefault("scene_query", "dark fog night forest")
 
 stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 title = f"পর্ব {ep_num}: {data['title']}"
@@ -379,10 +408,24 @@ if not bg_img:
     bg_img = str(_a[0]) if _a else ''
 
 _aud = locals().get('mp3_path') or locals().get('voice_path') or locals().get('audio_path') or locals().get('preferred_voice') or next(iter(sorted((BASE_DIR/'out').glob('voice_*.mp3'), reverse=True)), '')
+
+def _probe_duration(path_str, default=60.0):
+    try:
+        import subprocess as _sp
+        out = _sp.check_output([
+            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            "-of", "default=nw=1:nk=1", str(path_str)
+        ], text=True, timeout=15).strip()
+        val = float(out)
+        return val if val > 0 else default
+    except Exception:
+        return default
+
+_aud_dur = _probe_duration(_aud)
 if bg_img and Path(bg_img).suffix.lower() in {'.mp4','.mov','.webm','.mkv'}:
-    subprocess.run(['ffmpeg','-y','-stream_loop','-1','-i',str(bg_img),'-i',str(_aud),'-vf','scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','24','-c:a','aac','-b:a','128k','-shortest',str(mp4_path)], check=True)
+    subprocess.run(['ffmpeg','-y','-stream_loop','-1','-i',str(bg_img),'-i',str(_aud),'-vf','scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','24','-c:a','aac','-b:a','128k','-map','0:v:0','-map','1:a:0','-t',str(_aud_dur),'-shortest','-movflags','+faststart',str(mp4_path)], check=True)
 elif bg_img and Path(bg_img).exists():
-    subprocess.run(['ffmpeg','-y','-loop','1','-i',str(bg_img),'-i',str(_aud),'-vf',"scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,zoompan=z='min(zoom+0.0006,1.12)':d=1:s=1280x720:fps=24,format=yuv420p",'-c:v','libx264','-tune','stillimage','-c:a','aac','-b:a','128k','-pix_fmt','yuv420p','-shortest',str(mp4_path)], check=True)
+    subprocess.run(['ffmpeg','-y','-loop','1','-i',str(bg_img),'-i',str(_aud),'-vf',"scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,zoompan=z='min(zoom+0.0006,1.12)':d=1:s=1280x720:fps=24,format=yuv420p",'-c:v','libx264','-tune','stillimage','-c:a','aac','-b:a','128k','-pix_fmt','yuv420p','-map','0:v:0','-map','1:a:0','-t',str(_aud_dur),'-shortest','-movflags','+faststart',str(mp4_path)], check=True)
 else:
     build_animated_stock_clip(str(_aud), str(mp4_path), topic='horror')
 
