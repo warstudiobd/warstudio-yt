@@ -245,6 +245,61 @@ DB_PATH = BASE_DIR / "series_progress.db"
 OUT_DIR = BASE_DIR / "out"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
+
+def cleanup_old_renders(hours: float | None = None) -> None:
+    """Delete rendered artifacts older than the retention window.
+
+    Each run renders ``out/video_*.mp4`` + ``out/voice_*.mp3`` and uploads the
+    video at the end; leaving them forever fills up storage. By default every
+    file older than 24h is removed, so the previous day's rendered + uploaded
+    video is deleted the next day. Override with the KEEP_RENDER_HOURS env var
+    (set to 0 to disable).
+    """
+    import time
+
+    if hours is None:
+        try:
+            hours = float(os.getenv("KEEP_RENDER_HOURS", "24"))
+        except ValueError:
+            hours = 24.0
+    if hours <= 0:
+        return
+
+    # Never delete a file that is still waiting in the upload retry queue.
+    queued: set[str] = set()
+    q = OUT_DIR / "pending_uploads.jsonl"
+    if q.exists():
+        try:
+            for line in q.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                for arg in (json.loads(line) or {}).get("args") or []:
+                    queued.add(str(Path(arg).resolve()))
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] cleanup: could not read pending queue: {e}", flush=True)
+
+    cutoff = time.time() - hours * 3600
+    removed = 0
+    for pattern in ("video_*.mp4", "voice_*.mp3"):
+        for f in OUT_DIR.glob(pattern):
+            try:
+                if not f.is_file():
+                    continue
+                if str(f.resolve()) in queued:
+                    continue
+                if f.stat().st_mtime < cutoff:
+                    f.unlink()
+                    removed += 1
+                    print(f"[CLEANUP] removed old render: {f.name}", flush=True)
+            except Exception as e:  # noqa: BLE001
+                print(f"[WARN] cleanup: could not remove {f}: {e}", flush=True)
+    if removed:
+        print(f"[CLEANUP] removed {removed} render file(s) older than {hours:g}h", flush=True)
+
+
+cleanup_old_renders()
+
 API_KEY = os.environ.get("GEMINI_API_KEY")
 if not API_KEY:
     raise RuntimeError("GEMINI_API_KEY সেট করা নেই।")
