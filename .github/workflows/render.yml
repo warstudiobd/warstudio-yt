@@ -35,3 +35,20 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python run_daily.py
+
+      - name: Stage rendered media
+        if: always()
+        run: |
+          mkdir -p artifacts
+          cp "$HOME/warstudio_yt/out/"*.mp4 artifacts/ 2>/dev/null || true
+          cp "$HOME/warstudio_yt/out/"*.mp3 artifacts/ 2>/dev/null || true
+          ls -la artifacts/ || true
+
+      - name: Upload rendered media (auto-deletes after 1 day)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-media
+          path: artifacts/*
+          retention-days: 1
+          if-no-files-found: ignore
