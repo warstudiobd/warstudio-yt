@@ -15,12 +15,15 @@ from urllib import error, request
 
 ALLOWED_PLATFORMS = {"youtube", "facebook"}
 ALLOWED_STATUSES = {"queued", "processing", "published", "failed"}
+ALLOWED_CATEGORIES = {"horror", "kids_sheru"}
+DEFAULT_CATEGORY = "horror"
 PAYLOAD_FIELDS = {
     "id",
     "episode_number",
     "title",
     "platform",
     "status",
+    "category",
     "external_id",
     "video_url",
     "duration_sec",
@@ -68,6 +71,9 @@ def _validate_payload(video: Mapping[str, Any]) -> dict[str, Any]:
     status = payload.get("status")
     if status not in ALLOWED_STATUSES:
         raise ValueError("status must be queued, processing, published, or failed.")
+    category = payload.setdefault("category", DEFAULT_CATEGORY)
+    if category not in ALLOWED_CATEGORIES:
+        raise ValueError("category must be 'horror' or 'kids_sheru'.")
     duration = payload.get("duration_sec")
     if duration is not None and (isinstance(duration, bool) or not isinstance(duration, int) or duration < 0):
         raise ValueError("duration_sec must be a non-negative integer or null.")

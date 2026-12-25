@@ -7,6 +7,7 @@ import {
   getLatestVideo,
   normalizeTitle,
   safeExternalUrl,
+  videoCategory,
   type Video,
 } from "../lib/videos";
 
@@ -55,6 +56,25 @@ test("filters by status and searches title, number, and external id", () => {
   assert.equal(filterVideos(rows, "published", "").length, 1);
   assert.equal(filterVideos(rows, "all", "fb-2").length, 1);
   assert.equal(filterVideos(rows, "all", "2").length, 1);
+});
+
+test("filters by category and defaults legacy rows to horror", () => {
+  const rows = [
+    video(),
+    video({ id: "2", episode_number: 2, title: "Sheru and the Lost Ball", category: "kids_sheru" }),
+  ];
+  assert.equal(filterVideos(rows, "all", "", "all").length, 2);
+  assert.equal(filterVideos(rows, "all", "", "kids_sheru").length, 1);
+  assert.equal(filterVideos(rows, "all", "", "horror").length, 1);
+  // category label is searchable as well
+  assert.equal(filterVideos(rows, "all", "kids sheru").length, 1);
+});
+
+test("videoCategory falls back to horror for legacy or unknown values", () => {
+  assert.equal(videoCategory({}), "horror");
+  assert.equal(videoCategory({ category: null }), "horror");
+  assert.equal(videoCategory({ category: "kids_sheru" }), "kids_sheru");
+  assert.equal(videoCategory({ category: "something-else" }), "horror");
 });
 
 test("selects the highest episode and only allows http(s) video links", () => {

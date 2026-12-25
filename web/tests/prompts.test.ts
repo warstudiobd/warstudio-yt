@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  CATEGORY_CONFIGS,
+  KIDS_SHERU_CONFIG,
   OUTPUT_CONTRACT,
   PROMPT_PRESETS,
   buildCommandPrompt,
   buildPromptChain,
+  getCategoryConfig,
   getPreset,
   isPromptCommand,
   type PromptCommand,
@@ -65,4 +68,14 @@ test("buildCommandPrompt targets a single command", () => {
 
 test("getPreset throws for an unknown command", () => {
   assert.throws(() => getPreset("/publish" as (typeof EXPECTED)[number]), /Unknown prompt command/);
+});
+
+test("kids_sheru category config exposes a 5-shorts batch size", () => {
+  assert.equal(KIDS_SHERU_CONFIG.id, "kids_sheru");
+  assert.equal(KIDS_SHERU_CONFIG.channel, "warstudio-kids-sheru");
+  assert.equal(KIDS_SHERU_CONFIG.batchSizePerRun, 5);
+  assert.equal(KIDS_SHERU_CONFIG.audience, "kids_family_safe");
+  assert.equal(CATEGORY_CONFIGS.length, 1);
+  assert.equal(getCategoryConfig("kids_sheru")?.batchSizePerRun, 5);
+  assert.equal(getCategoryConfig("horror"), undefined);
 });

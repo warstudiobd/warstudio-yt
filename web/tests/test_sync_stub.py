@@ -52,6 +52,22 @@ class SyncStubTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "SUPABASE_URL"):
                 sync_stub.upsert_video({"episode_number": 1, "title": "Test", "platform": "youtube"})
 
+    def test_upsert_defaults_category_and_accepts_kids_sheru(self):
+        payload = {"episode_number": 2, "title": "Sheru", "platform": "youtube"}
+        row = {**payload, "id": "00000000-0000-4000-8000-000000000002", "status": "queued"}
+        env = {"SUPABASE_URL": "https://example.supabase.co/", "SUPABASE_SERVICE_ROLE_KEY": "test-only-key"}
+        with patch.dict(os.environ, env, clear=False), patch.object(sync_stub.request, "urlopen", return_value=FakeResponse([row])) as urlopen:
+            sync_stub.upsert_video(payload)
+        self.assertEqual(json.loads(urlopen.call_args.args[0].data.decode("utf-8"))["category"], "horror")
+
+        with patch.dict(os.environ, env, clear=False), patch.object(sync_stub.request, "urlopen", return_value=FakeResponse([row])) as urlopen:
+            sync_stub.upsert_video({**payload, "category": "kids_sheru"})
+        self.assertEqual(json.loads(urlopen.call_args.args[0].data.decode("utf-8"))["category"], "kids_sheru")
+
+    def test_upsert_rejects_unknown_category(self):
+        with self.assertRaisesRegex(ValueError, "category"):
+            sync_stub.upsert_video({"episode_number": 1, "title": "Test", "platform": "youtube", "category": "sports"})
+
     def test_upsert_rejects_invalid_platform_and_unknown_fields(self):
         with self.assertRaisesRegex(ValueError, "platform"):
             sync_stub.upsert_video({"episode_number": 1, "title": "Test", "platform": "tiktok"})
