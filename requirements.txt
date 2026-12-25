@@ -4,3 +4,8 @@ edge-tts
 google-api-python-client
 google-auth-oauthlib
 google-auth-httplib2
+# Bangla thumbnail rendering: HarfBuzz shapes the text (conjuncts/matras),
+# FreeType rasterises the glyphs, Pillow composites the card.
+Pillow
+uharfbuzz
+freetype-py

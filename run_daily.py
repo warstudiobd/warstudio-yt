@@ -315,61 +315,123 @@ CATEGORY_CONFIG = _load_category_config(CATEGORY)
 
 
 def build_prompt(category: str, config: dict, ep_num: int, genre: str) -> str:
-    """Compose the generation prompt, honouring a category config when present."""
-    idea = (config.get("commands") or {}).get("/idea", "")
-    if category != "horror" and idea:
-        intro = f"তুমি {config.get('channel', 'War Studio')} চ্যানেলের স্টোরি রাইটার।"
+    """Compose the generation prompt, honouring a category config when present.
+
+    A config may carry ``format`` (duration + word budget), ``structure_template``
+    (the narrative beats) and ``commands``. When a config exists it drives the
+    prompt for *every* category — including ``horror``, which now renders a
+    long-form story instead of a single short beat.
+    """
+    commands = config.get("commands") or {}
+    idea = (commands.get("/idea") or "").strip()
+    channel = config.get("channel") or "War Studio"
+
+    if idea:
+        intro = f"তুমি {channel} চ্যানেলের স্টোরি রাইটার।"
         body = idea
     else:
         intro = "তুমি War Studio ইউটিউব চ্যানেলের প্রধান হরর ও সাইকোপ্যাথিক স্টোরি রাইটার।"
         body = "একটি গা ছমছমে, রুদ্ধশ্বাস ও মনস্তাত্ত্বিক বাংলা গল্প লেখো। শুরুতে শক্তিশালী হুক থাকবে।"
-    return f"""{intro}
-পর্ব: {ep_num}
-জনরা: {genre}
-{body}
-শুধু JSON দাও:
-{{
-  "title": "বাংলা টাইটেল",
-  "script": "সম্পূর্ণ বাংলা স্ক্রিপ্ট"
-}}
-"""
+
+    parts = [intro, f"পর্ব: {ep_num}", f"জনরা: {genre}", body]
+
+    # Duration and word budget decide the rendered length, because the video is
+    # muxed to the narration's own duration.
+    fmt = config.get("format") or {}
+    dur = fmt.get("duration_sec_range")
+    words = fmt.get("target_words")
+    if isinstance(dur, (list, tuple)) and len(dur) == 2:
+        parts.append(f"টার্গেট দৈর্ঘ্য: {dur[0]}-{dur[1]} সেকেন্ড।")
+    if isinstance(words, (list, tuple)) and len(words) == 2:
+        parts.append(f"স্ক্রিপ্টের শব্দসংখ্যা: {words[0]}-{words[1]} শব্দ (এই সীমার মধ্যে থাকতে হবে)।")
+    if fmt.get("tone"):
+        parts.append(f"টোন: {fmt['tone']}।")
+
+    # Narrative beats — the structure the reference videos prove works.
+    steps = config.get("structure_template")
+    if isinstance(steps, list) and steps:
+        parts.append("গল্পের কাঠামো (এই ক্রমে অনুসরণ করতে হবে):")
+        for step in steps:
+            parts.append(f"  {step}")
+
+    # Description + hashtags arrive in the same call, so the upload metadata is
+    # ready the moment the render finishes.
+    if commands.get("/description"):
+        parts.append(f"ডেসক্রিপশন: {commands['/description']}")
+    tags = config.get("hashtags")
+    if isinstance(tags, list) and tags:
+        parts.append("হ্যাশট্যাগ (এগুলো ব্যবহার করো): " + " ".join(f"#{str(t).lstrip('#')}" for t in tags))
+
+    parts.append(
+        "শুধু JSON দাও (কোনো মার্কডাউন বা ব্যাকটিক নয়):\n"
+        '{\n'
+        '  "title": "বাংলা টাইটেল",\n'
+        '  "script": "সম্পূর্ণ বাংলা স্ক্রিপ্ট",\n'
+        '  "description": "সাসপেন্স ভরা বর্ণনা",\n'
+        '  "tags": ["হ্যাশট্যাগ১", "হ্যাশট্যাগ২"]\n'
+        '}'
+    )
+    return "\n".join(parts)
 
 
 prompt = build_prompt(CATEGORY, CATEGORY_CONFIG, ep_num, target_genre)
 print(f"[CATEGORY] {CATEGORY} (config={'yes' if CATEGORY_CONFIG else 'no'})", flush=True)
 
 import time as _time
-_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
-for _m in dict.fromkeys(FALLBACK_MODELS):
-    for _attempt in range(3):
-        try:
-            raw_text = gemini_generate(prompt, model=_m, json_mode=True)
-            break
-        except Exception as _e:
-            print(f"[WARN] model={_m} attempt={_attempt+1}: {_e}", flush=True)
-            if _attempt == 2:
-                raw_text = None
-            else:
-                _time.sleep(3 * (_attempt + 1))
-    if raw_text is not None:
-        break
-if raw_text is None:
+import longform as _longform
+
+
+def generate_text(prompt: str, *, json_mode: bool = False):
+    """Call Gemini across the fallback model list. Returns None if all fail."""
+    for _m in dict.fromkeys(FALLBACK_MODELS):
+        for _attempt in range(3):
+            try:
+                return gemini_generate(prompt, model=_m, json_mode=json_mode)
+            except Exception as _e:
+                print(f"[WARN] model={_m} attempt={_attempt+1}: {_e}", flush=True)
+                if _attempt < 2:
+                    _time.sleep(3 * (_attempt + 1))
+    return None
+
+
+data = None
+if _longform.is_longform(CATEGORY_CONFIG):
+    # A 10-20 minute narration is 1500-3000 words — far more than one call
+    # returns reliably, so the story is built as an outline plus one call per
+    # chapter. Shorts keep the single-call path below.
     try:
-        import re
-        from llm_fallback import generate_script_fallback
-        _fb_prompt = (
-            "Return ONLY valid JSON (no markdown) with keys: "
-            "title, hook, narration, description, tags (list of 5 strings), scene_query. "
-            "Topic: dark Bangla horror/psychological thriller short episode."
+        data = _longform.generate_longform_script(
+            category=CATEGORY, config=CATEGORY_CONFIG, ep_num=ep_num,
+            genre=target_genre, generate=generate_text,
         )
-        _fb_txt = generate_script_fallback(_fb_prompt)
-        _fb_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", _fb_txt.strip(), flags=re.I)
-        json.loads(_fb_txt)
-        raw_text = _fb_txt
-        print("[INFO] Used llm_fallback (OpenRouter/Groq) for script generation")
-    except Exception as _fb_err:
-        raise RuntimeError(f"Gemini and llm_fallback both failed: {_fb_err}")
-data = json.loads(raw_text)
+    except Exception as _lf_err:  # noqa: BLE001
+        print(f"[WARN] longform generation failed, retrying as a single call: {_lf_err}", flush=True)
+    if data:
+        print(
+            f"[LONGFORM] {data.get('chapters_written')}/{data.get('chapters_planned')} chapters, "
+            f"{len(str(data.get('script', '')).split())} words",
+            flush=True,
+        )
+
+if data is None:
+    raw_text = generate_text(prompt, json_mode=True)
+    if raw_text is None:
+        try:
+            import re
+            from llm_fallback import generate_script_fallback
+            _fb_prompt = (
+                "Return ONLY valid JSON (no markdown) with keys: "
+                "title, hook, narration, description, tags (list of 5 strings), scene_query. "
+                "Topic: dark Bangla horror/psychological thriller short episode."
+            )
+            _fb_txt = generate_script_fallback(_fb_prompt)
+            _fb_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", _fb_txt.strip(), flags=re.I)
+            json.loads(_fb_txt)
+            raw_text = _fb_txt
+            print("[INFO] Used llm_fallback (OpenRouter/Groq) for script generation")
+        except Exception as _fb_err:
+            raise RuntimeError(f"Gemini and llm_fallback both failed: {_fb_err}")
+    data = json.loads(raw_text)
 if not isinstance(data, dict):
     data = {}
 if "script" not in data or not str(data.get("script") or "").strip():
@@ -488,28 +550,58 @@ else:
     )
     subprocess.run(['ffmpeg','-y','-i',str(_bg),'-i',str(_aud),'-c:v','copy','-c:a','aac','-b:a','128k','-shortest','-movflags','+faststart',str(mp4_path)], check=True)
 
-if CATEGORY != "horror":
-    tags = f"kids,family_friendly,{CATEGORY},story,warstudio,ep_{ep_num},{target_genre}"
-else:
-    tags = f"bangla_horror,psychopath,story,warstudio,ep_{ep_num},{target_genre}"
-if CATEGORY != "horror":
-    desc = f"{CATEGORY_CONFIG.get('channel', 'War Studio')} | পর্ব {ep_num}\n\n{script_text}"
-else:
-    desc = f"War Studio হরর ও সাইকো সিরিজ | পর্ব {ep_num}\n\n{script_text}"
+# ── Metadata: description, hashtags, thumbnail ─────────────────────────────
+# The generator now returns a real description and hashtag list; fall back to
+# the category config, then to a sane default.
+llm_desc = str(data.get("description") or "").strip()
+llm_tags = [str(t).strip().lstrip("#") for t in (data.get("tags") or []) if str(t).strip()]
+config_tags = [str(t).strip().lstrip("#") for t in (CATEGORY_CONFIG.get("hashtags") or []) if str(t).strip()]
+hashtags = list(dict.fromkeys(llm_tags or config_tags)) or ["warstudio", "bangla"]
+hashtag_line = " ".join(f"#{h}" for h in hashtags)
 
-yt_ok = False
+if CATEGORY != "horror":
+    header = f"{CATEGORY_CONFIG.get('channel', 'War Studio')} | পর্ব {ep_num}"
+else:
+    header = f"War Studio হরর ও সাইকো সিরিজ | পর্ব {ep_num}"
+
+desc = f"{header}\n\n{llm_desc or script_text}\n\n{hashtag_line}"
+tags = ",".join(hashtags[:15])
+
+# Thumbnail: rendered from this episode's own title, so a manual upload has one.
+thumb_path = OUT_DIR / f"thumb_{stamp}.jpg"
+thumb_ok = False
 try:
-    subprocess.run([
+    import thumbnail as _thumbnail
+    _vertical = CATEGORY != "horror"
+    thumb_ok = bool(_thumbnail.build_thumbnail(
+        title, CATEGORY, thumb_path,
+        width=1080 if _vertical else 1280,
+        height=1920 if _vertical else 720,
+        episode=ep_num,
+    ))
+except Exception as _thumb_err:  # noqa: BLE001
+    print(f"[WARN] thumbnail skipped: {_thumb_err}", flush=True)
+
+yt_ok, yt_detail = False, ""
+try:
+    _yt_cmd = [
         "python", str(BASE_DIR / "upload.py"),
         str(mp4_path), title, "unlisted",
         "--description", desc,
         "--tags", tags,
-    ], check=True)
-    yt_ok = True
+    ]
+    if thumb_ok:
+        _yt_cmd += ["--thumbnail", str(thumb_path)]
+    subprocess.run(_yt_cmd, check=True)
+    yt_ok, yt_detail = True, "আপলোড সম্পন্ন"
 except subprocess.CalledProcessError as e:
-    print(f"[WARN] YouTube upload failed (continuing): {e}", flush=True)
+    yt_detail = f"আপলোড ব্যর্থ: {e}"
+    print(f"[WARN] YouTube {yt_detail}", flush=True)
+except Exception as e:  # noqa: BLE001
+    yt_detail = f"আপলোড ব্যর্থ: {e}"
+    print(f"[WARN] YouTube {yt_detail}", flush=True)
 
-fb_ok = False
+fb_ok, fb_detail = False, ""
 if os.getenv("ENABLE_UPLOADS") == "1":
     try:
         import contextlib
@@ -518,19 +610,59 @@ if os.getenv("ENABLE_UPLOADS") == "1":
             with contextlib.redirect_stdout(logf), contextlib.redirect_stderr(logf):
                 resp = post_video(str(mp4_path), title=title, description=desc)
         fb_ok = getattr(resp, "status_code", 200) in (200, 201)
-    except Exception as e:
-        print(f"[WARN] FB upload failed: {e}", flush=True)
+        fb_detail = "আপলোড সম্পন্ন" if fb_ok else f"আপলোড ব্যর্থ (HTTP {getattr(resp, 'status_code', '?')})"
+    except Exception as e:  # noqa: BLE001
+        fb_detail = f"আপলোড ব্যর্থ: {e}"
+        print(f"[WARN] Facebook {fb_detail}", flush=True)
+else:
+    fb_detail = "নিষ্ক্রিয় — ENABLE_UPLOADS=1 সেট করা নেই"
 
-if not (yt_ok or fb_ok):
-    print("[WARN] Both YT and FB uploads failed; skipping DB progress increment.", flush=True)
+# ── Manual-upload bundle + report ──────────────────────────────────────────
+# Whatever the outcome the episode is never lost: the video, thumbnail, title,
+# description and hashtags are written to ``out/`` so a human can upload by
+# hand when automation could not, plus a report saying exactly where it went.
+import bundle as _bundle
 
-if yt_ok or fb_ok:
+report = _bundle.build_report(
+    episode=ep_num, category=CATEGORY, genre=target_genre, stamp=stamp,
+    video_file=mp4_path.name,
+    thumbnail_file=thumb_path.name if thumb_ok else None,
+    title=title,
+    generated_at=datetime.now().isoformat(),
+    youtube_ok=yt_ok, youtube_detail=yt_detail,
+    facebook_ok=fb_ok, facebook_detail=fb_detail,
+)
+
+bundle_written = _bundle.write_bundle(
+    OUT_DIR, stamp,
+    title=title,
+    description=desc,
+    hashtags=[f"#{h}" for h in hashtags],
+    report=report,
+)
+bundle_ok = "report" in bundle_written
+if not bundle_ok:
+    print("[WARN] manual bundle write failed — the episode may not be recoverable", flush=True)
+
+print(_bundle.format_summary(report), flush=True)
+
+# Advance the episode counter whenever the episode is safely on disk. A failed
+# upload must not loop the same episode number forever, but it must also never
+# silently drop an episode — the bundle above is the safety net.
+advance_on_failure = os.getenv("ADVANCE_ON_UPLOAD_FAILURE", "1") != "0"
+should_advance = yt_ok or fb_ok or (advance_on_failure and bundle_ok)
+
+if should_advance:
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
             "UPDATE progress SET episode=?, genre=?, category=?, last_updated=? WHERE id=1",
             (ep_num + 1, target_genre, CATEGORY, datetime.now().isoformat()),
         )
         conn.commit()
+    if not (yt_ok or fb_ok):
+        print(f"[INFO] আপলোড ব্যর্থ, তবে ম্যানুয়াল বান্ডল তৈরি হয়েছে — পর্ব {ep_num + 1} এ এগিয়ে যাচ্ছে।", flush=True)
+else:
+    print("[WARN] Both YT and FB uploads failed and no bundle was written; skipping DB progress increment.", flush=True)
 
 print(f"Episode {ep_num} ({target_genre}) done!")
 
