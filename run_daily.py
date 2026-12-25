@@ -212,10 +212,12 @@ def build_animated_stock_clip(audio_path: str, out_video: str, topic: str = "hor
     cmd_anim = [
         "ffmpeg", "-y",
         "-f", "lavfi", "-i", "color=c=0x07070b:s=1280x720:r=24",
-        "-f", "lavfi", "-i", "geq=lum='128+45*sin(X/40+T*2)*cos(Y/50-T)':cb=128:cr=128",
         "-i", audio_path,
-        "-filter_complex", "[0:v][1:v]blend=all_mode=overlay:all_opacity=0.22,vignette=PI/3,format=yuv420p[v]",
-        "-map", "[v]", "-map", "2:a",
+        "-filter_complex",
+        "[0:v]split=2[base][g];"
+        "[g]geq=lum='128+45*sin(X/40+T*2)*cos(Y/50-T)':cb=128:cr=128[g2];"
+        "[base][g2]blend=all_mode=overlay:all_opacity=0.22,vignette=PI/3,format=yuv420p[v]",
+        "-map", "[v]", "-map", "1:a",
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25",
         "-c:a", "aac", "-b:a", "128k", "-shortest", str(out_p)
     ]
