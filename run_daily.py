@@ -482,11 +482,15 @@ if bg_video and Path(bg_video).suffix.lower() in {'.mp4','.mov','.webm','.mkv'}:
     subprocess.run(['ffmpeg','-y','-stream_loop','-1','-i',str(bg_video),'-i',str(_aud),'-vf','scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','24','-c:a','aac','-b:a','128k','-map','0:v:0','-map','1:a:0','-t',str(_aud_dur),'-shortest','-movflags','+faststart',str(mp4_path)], check=True)
 else:
     # Always render a visible animated background — never a black frame.
-    _bg = visuals.build_background(
-        CATEGORY, _aud_dur, OUT_DIR / f"bg_{stamp}.mp4",
-        ai_prompt=visuals.ai_prompt_for(CATEGORY),
-    )
-    subprocess.run(['ffmpeg','-y','-i',str(_bg),'-i',str(_aud),'-c:v','copy','-c:a','aac','-b:a','128k','-shortest','-movflags','+faststart',str(mp4_path)], check=True)
+    # The background is an intermediate file, so it lives in a temp dir and is
+    # removed after muxing; only the final video_*.mp4 stays in out/.
+    import tempfile as _tempfile
+    with _tempfile.TemporaryDirectory(prefix="warstudio_bg_") as _bgdir:
+        _bg = visuals.build_background(
+            CATEGORY, _aud_dur, Path(_bgdir) / "bg.mp4",
+            ai_prompt=visuals.ai_prompt_for(CATEGORY),
+        )
+        subprocess.run(['ffmpeg','-y','-i',str(_bg),'-i',str(_aud),'-c:v','copy','-c:a','aac','-b:a','128k','-shortest','-movflags','+faststart',str(mp4_path)], check=True)
 
 if CATEGORY != "horror":
     tags = f"kids,family_friendly,{CATEGORY},story,warstudio,ep_{ep_num},{target_genre}"

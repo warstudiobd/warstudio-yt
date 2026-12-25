@@ -36,7 +36,7 @@ CATEGORY_STYLES: dict[str, dict] = {
             ("0x9E1B2E", 560, 0.32, 300, 190, 0.55, 0.42),
             ("0x2A5599", 420, 0.24, 230, 260, 0.34, 0.61),
         ],
-        "grain": "noise=alls=12:allf=t+u",
+        "grain": "noise=alls=5:allf=t",
         "extra": "vignette=PI/4",
     },
     "kids_sheru": {
@@ -47,7 +47,7 @@ CATEGORY_STYLES: dict[str, dict] = {
             ("0x6BCB77", 300, 0.30, 280, 260, 0.85, 1.25),
             ("0x4D96FF", 260, 0.28, 380, 150, 1.45, 0.70),
         ],
-        "grain": "noise=alls=4:allf=t",
+        "grain": "noise=alls=3:allf=t",
         "extra": "",
     },
 }
