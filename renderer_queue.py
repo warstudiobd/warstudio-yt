@@ -9,12 +9,10 @@ from types import SimpleNamespace
 import edge_tts
 
 DB_PATH = "warstudio_queue.db"
-ASSETS_DIR = Path("assets")
 OUT_DIR = Path("output")
 
 
 def init_db() -> None:
-    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(

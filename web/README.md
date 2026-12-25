@@ -54,6 +54,27 @@ SQL ফাইলটি `videos` টেবিল, `(episode_number desc, created_
 | `YT_TOKEN_JSON` | `token.json`-এর পুরো কন্টেন্ট (YouTube OAuth) |
 | `FB_PAGE_TOKEN` | Facebook Page access token |
 | `FB_PAGE_ID` | (ঐচ্ছিক) Page ID; না দিলে `1534005119794717` |
+| `AGNES_API_KEY` | (ঐচ্ছিক) Agnes AI-র ফ্রি key — সত্যিকারের AI ক্লিপ বানাতে |
+
+### ভিজ্যুয়াল (কার্টুন/অ্যানিমেশন)
+
+পুরোনো `assets/` ফোল্ডার (মোবাইলের স্টোরেজ থেকে নেওয়া ছবি) বাদ দেওয়া হয়েছে — সেটি স্থির/কালো ভিডিও বানাচ্ছিল। এখন [`visuals.py`](../visuals.py) **ক্যাটাগরি-অনুযায়ী অ্যানিমেটেড ব্যাকগ্রাউন্ড** বানায়:
+
+- `horror` → গভীর বেগুনি/নীল ধোঁয়া, ধীরে নাড়া লাল আলো, vignette — **কালো নয়, দৃশ্যমান**
+- `kids_sheru` → উজ্জ্বল আকাশি-হলুদ, নাড়া রঙিন আকার — প্লেহফুল
+
+`AGNES_API_KEY` সেট থাকলে প্রথমে Agnes AI দিয়ে সত্যিকারের AI ক্লিপ চেষ্টা করা হয়; ব্যর্থ হলে বা key না থাকলে procedural অ্যানিমেশন ব্যবহার হয় — তাই ভিডিও কখনো কালো আসে না।
+
+টুল রিপোগুলো [`fallbacks/`](../fallbacks/)-এ submodule হিসেবে আছে ([`.gitmodules`](../.gitmodules)):
+
+| Submodule | কাজ |
+|---|---|
+| `lcy362/agnes-video-generator` | ফ্রি AI ভিডিও জেনারেটর (text/image → ৪–১২s 720p) |
+| `naqashafzal/AI-Content-Studio` | সম্পূর্ণ অটোমেশন স্টুডিও |
+| `lcy362/vimax-agnes` | Agnes API-এর agentic পাইপলাইন |
+| `lcy362/free-short-video-studio` | ব্রাউজার-ভিত্তিক শর্ট ভিডিও স্টুডিও |
+
+> NSFW/18+ রিপোগুলো (যেমন `Anime-AI-Image-Video-Generator`, `AI-For-NSFWGeneration`) ইচ্ছাকৃতভাবে যোগ করা হয়নি — আপনার চ্যানেল পারিবারিক ও horror, সেগুলো চ্যানেল ব্যান হতে পারে।
 
 `cron_wrapper.sh` (Termux) আলাদাভাবে `~/meta_env.sh` ও `~/warstudio_yt/token.json` ব্যবহার করে — ফোনে চালালে CI secret ছাড়াই আপলোড হয়।
 
