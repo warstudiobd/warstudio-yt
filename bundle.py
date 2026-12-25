@@ -39,6 +39,8 @@ def build_report(
     youtube_detail: str,
     facebook_ok: bool,
     facebook_detail: str,
+    duration_sec: float | None = None,
+    word_count: int | None = None,
 ) -> dict:
     """Assemble the machine-readable upload report."""
     manual_required = not (youtube_ok or facebook_ok)
@@ -51,6 +53,8 @@ def build_report(
         "thumbnail_file": thumbnail_file,
         "title": title,
         "generated_at": generated_at,
+        "duration_sec": round(float(duration_sec), 1) if duration_sec else None,
+        "word_count": word_count,
         "uploads": {
             "youtube": {"ok": youtube_ok, "detail": youtube_detail},
             "facebook": {"ok": facebook_ok, "detail": facebook_detail},
@@ -116,6 +120,14 @@ def short_reason(text: str, limit: int = 300) -> str:
     return reason
 
 
+def _format_duration(seconds) -> str:
+    """Render a duration as m:ss so the log shows the real video length."""
+    if not seconds:
+        return "—"
+    total = int(round(float(seconds)))
+    return f"{total // 60}:{total % 60:02d}"
+
+
 def format_summary(report: dict) -> str:
     """The human-readable 'where did it go / where not' block for the log."""
     yt = report.get("uploads", {}).get("youtube", {})
@@ -124,6 +136,7 @@ def format_summary(report: dict) -> str:
         "=" * 62,
         f"এপিসোড {report.get('episode')} ({report.get('category')}) — আপলোড রিপোর্ট",
         f"  ভিডিও      : {report.get('video_file')}",
+        f"  দৈর্ঘ্য    : {_format_duration(report.get('duration_sec'))}",
         f"  থাম্বেল    : {report.get('thumbnail_file') or '— (তৈরি হয়নি)'}",
         f"  YouTube    : {'✅ হয়েছে' if yt.get('ok') else '❌ হয়নি'} — {yt.get('detail', '')}",
         f"  Facebook   : {'✅ হয়েছে' if fb.get('ok') else '❌ হয়নি'} — {fb.get('detail', '')}",

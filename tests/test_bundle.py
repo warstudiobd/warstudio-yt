@@ -167,3 +167,28 @@ class ShortReasonTests(unittest.TestCase):
     def test_multiline_output_keeps_only_the_verdict(self):
         out = "Uploading... 10%\nUploading... 90%\nHttpError: quotaExceeded"
         self.assertEqual(bundle.short_reason(out), "HttpError: quotaExceeded")
+
+
+class DurationTests(unittest.TestCase):
+    def test_formats_minutes_and_seconds(self):
+        self.assertEqual(bundle._format_duration(754), "12:34")
+        self.assertEqual(bundle._format_duration(59), "0:59")
+        self.assertEqual(bundle._format_duration(3600), "60:00")
+
+    def test_missing_duration_is_a_dash(self):
+        self.assertEqual(bundle._format_duration(None), "—")
+        self.assertEqual(bundle._format_duration(0), "—")
+
+    def test_report_carries_duration_and_word_count(self):
+        r = make_report(duration_sec=754.4, word_count=2080)
+        self.assertEqual(r["duration_sec"], 754.4)
+        self.assertEqual(r["word_count"], 2080)
+
+    def test_summary_shows_the_duration(self):
+        text = bundle.format_summary(make_report(duration_sec=754))
+        self.assertIn("12:34", text)
+
+    def test_longform_duration_is_reported(self):
+        # The whole point of the horror config is a 10-20 minute video.
+        r = make_report(duration_sec=1200)
+        self.assertEqual(bundle._format_duration(r["duration_sec"]), "20:00")
