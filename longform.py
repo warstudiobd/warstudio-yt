@@ -34,6 +34,14 @@ def _clean_json(text: str) -> str:
     return text.strip()
 
 
+def _guardrail_lines(config: dict) -> list[str]:
+    """Hard content rules, shared by the outline and chapter prompts."""
+    guardrails = config.get("guardrails")
+    if not isinstance(guardrails, list) or not guardrails:
+        return []
+    return ["কঠোর নিয়ম (এগুলো ভঙ্গ করা যাবে না):"] + [f"  - {r}" for r in guardrails]
+
+
 def chapter_count(config: dict) -> int:
     """How many chapters to split a long-form story into."""
     fmt = config.get("format") or {}
@@ -75,6 +83,7 @@ def build_outline_prompt(category: str, config: dict, ep_num: int, genre: str) -
         parts.append("গল্পের কাঠামো (এই ক্রমে অনুসরণ করতে হবে):")
         for step in steps:
             parts.append(f"  {step}")
+    parts += _guardrail_lines(config)
     parts.append(
         "শুধু JSON দাও (কোনো মার্কডাউন বা ব্যাকটিক নয়):\n"
         "{\n"
@@ -124,6 +133,7 @@ def build_chapter_prompt(
             parts.append("এই অধ্যায়ে যে কাঠামোগুলো ব্যবহার করতে হবে:")
             for step in slice_:
                 parts.append(f"  {step}")
+    parts += _guardrail_lines(config)
     if previous_tail:
         parts.append(
             "আগের অধ্যায়ের শেষাংশ (এর সঙ্গে সামঞ্জস্য রেখে লিখতে হবে):\n"

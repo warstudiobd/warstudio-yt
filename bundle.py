@@ -100,6 +100,22 @@ def write_bundle(
     return written
 
 
+def short_reason(text: str, limit: int = 300) -> str:
+    """Pull the one line that actually explains a failure out of a log.
+
+    A failed subprocess usually ends with a traceback whose final line is the
+    real message; everything before it is noise. Keeping just that line means
+    the report says *why* an upload failed instead of only that it did.
+    """
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if not lines:
+        return "কোনো বিস্তারিত পাওয়া যায়নি"
+    reason = lines[-1]
+    if len(reason) > limit:
+        reason = reason[:limit] + "…"
+    return reason
+
+
 def format_summary(report: dict) -> str:
     """The human-readable 'where did it go / where not' block for the log."""
     yt = report.get("uploads", {}).get("youtube", {})

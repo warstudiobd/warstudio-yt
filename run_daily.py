@@ -354,6 +354,14 @@ def build_prompt(category: str, config: dict, ep_num: int, genre: str) -> str:
         for step in steps:
             parts.append(f"  {step}")
 
+    # Hard content rules. These are what keep a kids channel from producing a
+    # ghost story, so they are stated plainly rather than left to inference.
+    guardrails = config.get("guardrails")
+    if isinstance(guardrails, list) and guardrails:
+        parts.append("কঠোর নিয়ম (এগুলো ভঙ্গ করা যাবে না):")
+        for rule in guardrails:
+            parts.append(f"  - {rule}")
+
     # Description + hashtags arrive in the same call, so the upload metadata is
     # ready the moment the render finishes.
     if commands.get("/description"):
@@ -544,13 +552,20 @@ if bg_video and Path(bg_video).suffix.lower() in {'.mp4','.mov','.webm','.mkv'}:
     subprocess.run(['ffmpeg','-y','-stream_loop','-1','-i',str(bg_video),'-i',str(_aud),'-vf','scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','24','-c:a','aac','-b:a','128k','-map','0:v:0','-map','1:a:0','-t',str(_aud_dur),'-shortest','-movflags','+faststart',str(mp4_path)], check=True)
 else:
     # Always render a visible animated background — never a black frame.
-    _bg = visuals.build_background(
-        CATEGORY, _aud_dur, OUT_DIR / f"bg_{stamp}.mp4",
-        ai_prompt=visuals.ai_prompt_for(CATEGORY),
-    )
-    subprocess.run(['ffmpeg','-y','-i',str(_bg),'-i',str(_aud),'-c:v','copy','-c:a','aac','-b:a','128k','-shortest','-movflags','+faststart',str(mp4_path)], check=True)
+    # The background is an intermediate file: it lives in a temp dir and is
+    # removed after muxing, so only video_*.mp4 stays in out/ and the CI
+    # artifact does not carry a duplicate of the same footage.
+    import tempfile as _tempfile
+    with _tempfile.TemporaryDirectory(prefix="warstudio_bg_") as _bgdir:
+        _bg = visuals.build_background(
+            CATEGORY, _aud_dur, Path(_bgdir) / "bg.mp4",
+            ai_prompt=visuals.ai_prompt_for(CATEGORY),
+        )
+        subprocess.run(['ffmpeg','-y','-i',str(_bg),'-i',str(_aud),'-c:v','copy','-c:a','aac','-b:a','128k','-shortest','-movflags','+faststart',str(mp4_path)], check=True)
 
 # ── Metadata: description, hashtags, thumbnail ─────────────────────────────
+import bundle as _bundle
+
 # The generator now returns a real description and hashtag list; fall back to
 # the category config, then to a sane default.
 llm_desc = str(data.get("description") or "").strip()
@@ -592,11 +607,13 @@ try:
     ]
     if thumb_ok:
         _yt_cmd += ["--thumbnail", str(thumb_path)]
-    subprocess.run(_yt_cmd, check=True)
-    yt_ok, yt_detail = True, "আপলোড সম্পন্ন"
-except subprocess.CalledProcessError as e:
-    yt_detail = f"আপলোড ব্যর্থ: {e}"
-    print(f"[WARN] YouTube {yt_detail}", flush=True)
+    _yt = subprocess.run(_yt_cmd, capture_output=True, text=True, timeout=3600)
+    if _yt.returncode == 0:
+        yt_ok, yt_detail = True, "আপলোড সম্পন্ন"
+    else:
+        # Keep only the line that explains the failure, not the whole traceback.
+        yt_detail = "আপলোড ব্যর্থ: " + _bundle.short_reason(_yt.stderr or _yt.stdout)
+        print(f"[WARN] YouTube {yt_detail}", flush=True)
 except Exception as e:  # noqa: BLE001
     yt_detail = f"আপলোড ব্যর্থ: {e}"
     print(f"[WARN] YouTube {yt_detail}", flush=True)
@@ -621,8 +638,6 @@ else:
 # Whatever the outcome the episode is never lost: the video, thumbnail, title,
 # description and hashtags are written to ``out/`` so a human can upload by
 # hand when automation could not, plus a report saying exactly where it went.
-import bundle as _bundle
-
 report = _bundle.build_report(
     episode=ep_num, category=CATEGORY, genre=target_genre, stamp=stamp,
     video_file=mp4_path.name,

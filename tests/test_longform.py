@@ -202,3 +202,20 @@ class GenerateLongformTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GuardrailPropagationTests(unittest.TestCase):
+    def test_outline_prompt_carries_guardrails(self):
+        p = longform.build_outline_prompt("horror", HORROR, 15, "horror")
+        self.assertIn("কঠোর নিয়ম", p)
+        self.assertIn(HORROR["guardrails"][0], p)
+
+    def test_chapter_prompt_carries_guardrails(self):
+        chapters = [{"summary": "a"}]
+        p = longform.build_chapter_prompt(HORROR, "t", chapters, 0)
+        self.assertIn("কঠোর নিয়ম", p)
+
+    def test_missing_guardrails_are_tolerated(self):
+        cfg = {"format": {"duration_sec_range": [600, 1200]}}
+        self.assertEqual(longform._guardrail_lines(cfg), [])
+        self.assertNotIn("কঠোর নিয়ম", longform.build_outline_prompt("x", cfg, 1, "g"))
