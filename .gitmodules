@@ -1,0 +1,12 @@
+[submodule "fallbacks/agnes-video-generator"]
+	path = fallbacks/agnes-video-generator
+	url = https://github.com/lcy362/agnes-video-generator.git
+[submodule "fallbacks/AI-Content-Studio"]
+	path = fallbacks/AI-Content-Studio
+	url = https://github.com/naqashafzal/AI-Content-Studio.git
+[submodule "fallbacks/free-short-video-studio"]
+	path = fallbacks/free-short-video-studio
+	url = https://github.com/lcy362/free-short-video-studio.git
+[submodule "fallbacks/vimax-agnes"]
+	path = fallbacks/vimax-agnes
+	url = https://github.com/lcy362/vimax-agnes.git

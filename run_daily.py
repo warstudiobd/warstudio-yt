@@ -178,53 +178,6 @@ def fetch_stock_videos(query: str, count: int = 3):
         pass
     return []
 
-def build_animated_stock_clip(audio_path: str, out_video: str, topic: str = "horror"):
-    clips = fetch_stock_videos(f"dark {topic} shadow fog night", count=3)
-    out_p = Path(out_video)
-    out_p.parent.mkdir(parents=True, exist_ok=True)
-
-    if clips:
-        list_txt = out_p.parent / "stock_concat.txt"
-        lines = []
-        for c in clips:
-            norm = out_p.parent / f"norm_{c.name}"
-            cmd_norm = [
-                "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c),
-                "-t", "12", "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,eq=contrast=1.15:brightness=-0.06",
-                "-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-pix_fmt", "yuv420p", str(norm)
-            ]
-            subprocess.run(cmd_norm, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-            if norm.exists():
-                lines.append(f"file '{norm.resolve()}'")
-        if lines:
-            list_txt.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            cmd = [
-                "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-stream_loop", "-1", "-i", str(list_txt),
-                "-i", audio_path,
-                "-vf", "zoompan=z='min(zoom+0.0008,1.15)':d=1:s=1280x720:fps=24,vignette=PI/4",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "128k", "-shortest", str(out_p)
-            ]
-            res = subprocess.run(cmd, check=False)
-            if res.returncode == 0 and out_p.exists():
-                return str(out_p)
-
-    cmd_anim = [
-        "ffmpeg", "-y",
-        "-f", "lavfi", "-i", "color=c=0x07070b:s=1280x720:r=24",
-        "-i", audio_path,
-        "-filter_complex",
-        "[0:v]split=2[base][g];"
-        "[g]geq=lum='128+45*sin(X/40+T*2)*cos(Y/50-T)':cb=128:cr=128[g2];"
-        "[base][g2]blend=all_mode=overlay:all_opacity=0.22,vignette=PI/3,format=yuv420p[v]",
-        "-map", "[v]", "-map", "1:a",
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25",
-        "-c:a", "aac", "-b:a", "128k", "-shortest", str(out_p)
-    ]
-    subprocess.run(cmd_anim, check=True)
-    return str(out_p)
-
-
 FALLBACK_MODELS = (
     os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite"),
     "gemini-2.5-flash",
@@ -495,15 +448,20 @@ if os.path.exists(font_path):
 
 
 import random
-# Stock video/animation pipeline active (assets/ images bypassed)
-bg_img = None
+import visuals
+
+# Category-aware background. Stock footage is preferred when a Pexels/Pixabay
+# API key is configured; otherwise visuals.build_background() renders a
+# procedural animated clip (or an Agnes AI clip when AGNES_API_KEY is set).
+# The old assets/ photo fallback is gone — it produced a static or near-black
+# video and is no longer needed now that visuals are generated.
+bg_video = None
 try:
-    _c = fetch_stock_videos('dark horror shadow fog night', count=3)
-    if _c: bg_img = str(_c[0])
-except Exception: pass
-if not bg_img:
-    _a = [f for f in (BASE_DIR/'assets').glob('*') if f.suffix.lower() in {'.jpg','.jpeg','.png','.webp'}]
-    bg_img = str(_a[0]) if _a else ''
+    _c = fetch_stock_videos(visuals.stock_query_for(CATEGORY), count=3)
+    if _c:
+        bg_video = str(_c[0])
+except Exception:
+    pass
 
 _aud = locals().get('mp3_path') or locals().get('voice_path') or locals().get('audio_path') or locals().get('preferred_voice') or next(iter(sorted((BASE_DIR/'out').glob('voice_*.mp3'), reverse=True)), '')
 
@@ -520,12 +478,15 @@ def _probe_duration(path_str, default=60.0):
         return default
 
 _aud_dur = _probe_duration(_aud)
-if bg_img and Path(bg_img).suffix.lower() in {'.mp4','.mov','.webm','.mkv'}:
-    subprocess.run(['ffmpeg','-y','-stream_loop','-1','-i',str(bg_img),'-i',str(_aud),'-vf','scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','24','-c:a','aac','-b:a','128k','-map','0:v:0','-map','1:a:0','-t',str(_aud_dur),'-shortest','-movflags','+faststart',str(mp4_path)], check=True)
-elif bg_img and Path(bg_img).exists():
-    subprocess.run(['ffmpeg','-y','-loop','1','-i',str(bg_img),'-i',str(_aud),'-vf',"scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,zoompan=z='min(zoom+0.0006,1.12)':d=1:s=1280x720:fps=24,format=yuv420p",'-c:v','libx264','-tune','stillimage','-c:a','aac','-b:a','128k','-pix_fmt','yuv420p','-map','0:v:0','-map','1:a:0','-t',str(_aud_dur),'-shortest','-movflags','+faststart',str(mp4_path)], check=True)
+if bg_video and Path(bg_video).suffix.lower() in {'.mp4','.mov','.webm','.mkv'}:
+    subprocess.run(['ffmpeg','-y','-stream_loop','-1','-i',str(bg_video),'-i',str(_aud),'-vf','scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','24','-c:a','aac','-b:a','128k','-map','0:v:0','-map','1:a:0','-t',str(_aud_dur),'-shortest','-movflags','+faststart',str(mp4_path)], check=True)
 else:
-    build_animated_stock_clip(str(_aud), str(mp4_path), topic='horror')
+    # Always render a visible animated background — never a black frame.
+    _bg = visuals.build_background(
+        CATEGORY, _aud_dur, OUT_DIR / f"bg_{stamp}.mp4",
+        ai_prompt=visuals.ai_prompt_for(CATEGORY),
+    )
+    subprocess.run(['ffmpeg','-y','-i',str(_bg),'-i',str(_aud),'-c:v','copy','-c:a','aac','-b:a','128k','-shortest','-movflags','+faststart',str(mp4_path)], check=True)
 
 if CATEGORY != "horror":
     tags = f"kids,family_friendly,{CATEGORY},story,warstudio,ep_{ep_num},{target_genre}"

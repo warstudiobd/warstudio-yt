@@ -32,6 +32,9 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          # Pulls the pinned tool repos under fallbacks/ (see .gitmodules).
+          submodules: true
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -85,6 +88,9 @@ jobs:
           ENABLE_UPLOADS: ${{ github.event.inputs.enable_uploads == 'true' && '1' || '0' }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          # Optional: real AI clips from the Agnes free API. Without it the
+          # pipeline renders a procedural animated background instead.
+          AGNES_API_KEY: ${{ secrets.AGNES_API_KEY }}
         run: |
           python run_daily.py
 
