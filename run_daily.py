@@ -196,6 +196,12 @@ load_env()
 BASE_DIR = Path.home() / "warstudio_yt"
 DB_PATH = BASE_DIR / "series_progress.db"
 OUT_DIR = BASE_DIR / "out"
+
+# Runtime data (out/, token.json, the progress DB) lives under BASE_DIR, which
+# is what the CI workflow writes to. Code lives next to this script — in CI the
+# checkout is $GITHUB_WORKSPACE, not ~/warstudio_yt, so BASE_DIR must not be
+# used to locate upload.py or the YouTube upload can never run.
+SCRIPT_DIR = Path(__file__).resolve().parent
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -600,7 +606,7 @@ except Exception as _thumb_err:  # noqa: BLE001
 yt_ok, yt_detail = False, ""
 try:
     _yt_cmd = [
-        "python", str(BASE_DIR / "upload.py"),
+        "python", str(SCRIPT_DIR / "upload.py"),
         str(mp4_path), title, "unlisted",
         "--description", desc,
         "--tags", tags,
@@ -646,6 +652,8 @@ report = _bundle.build_report(
     generated_at=datetime.now().isoformat(),
     youtube_ok=yt_ok, youtube_detail=yt_detail,
     facebook_ok=fb_ok, facebook_detail=fb_detail,
+    duration_sec=_aud_dur,
+    word_count=len(script_text.split()),
 )
 
 bundle_written = _bundle.write_bundle(
