@@ -6,14 +6,20 @@
   "batch_size_per_run": 5,
   "format": {
     "aspect_ratio": "9:16",
-    "duration_sec_range": [15, 60],
-    "target_words": [70, 260],
+    "duration_sec_range": [
+      15,
+      60
+    ],
+    "target_words": [
+      70,
+      260
+    ],
     "structure": "dialogue_driven_short",
     "tone": "friendly, playful, moral, safe_for_children",
     "notes": "শর্ট/রিলস ফরম্যাট। প্রথম ৩ সেকেন্ডেই হুক, শেষে মর্জার শেখার লাইন।"
   },
   "commands": {
-    "/idea": "Generate 1 family-safe Bangla kids short concept starring Sheru Bhai (kind, clever, funny mascot/character) with a simple moral lesson.",
+    "/idea": "Generate 1 family-safe Bangla kids short concept starring Sheru Bhai (kind, clever, funny mascot/character) with a simple moral lesson. শুধুমাত্র আনন্দময়, উজ্জ্বল ও নিরাপদ ঘটনা — কোনো ভূত, ভয়, রক্ত, অশ্লীলতা বা ভীতিজনক দৃশ্য নয়।",
     "/hook": "প্রথম ৩ সেকেন্ডের হুক — একটি প্রশ্ন বা বিস্ময়কর ঘটনা যা বাচ্চাদের চোখ আটকে রাখে।",
     "/script": "১৫-৬০ সেকেন্ডের ডায়ালগ-চালিত স্ক্রিপ্ট লেখো। নিচের ৭-ধাপের কাঠামো অনুসরণ করে।",
     "/caption": "ছোট পারিবারিক-বান্ধব ক্যাপশন + শর্টস/রিলস হ্যাশট্যাগ লেখো।"
@@ -40,5 +46,16 @@
     "FamilyFun",
     "বাংলা ভিডিও"
   ],
-  "output_contract": ["title", "script", "description", "tags"]
+  "output_contract": [
+    "title",
+    "script",
+    "description",
+    "tags"
+  ],
+  "guardrails": [
+    "কোনো ভূত, প্রেত, ডেমন, রক্ত, হত্যা বা ভীতিজনক দৃশ্য নয় — এটি বাচ্চাদের জন্য।",
+    "কোনো অশ্লীল, আপत्तিজনক বা বাজে ভাষা নয়।",
+    "কোনো বাস্তব ব্যক্তি, রাজনীতি বা ধর্মীয় বিতর্ক নয়।",
+    "শেরু ভাই সবসমে দয়ালু, বুদ্ধিমান ও মজার; শেষে একটি সহজ শিক্ষা।"
+  ]
 }

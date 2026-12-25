@@ -129,3 +129,30 @@ class ConfigShapeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GuardrailTests(unittest.TestCase):
+    """Content rules that keep each channel on-brand."""
+
+    def test_both_configs_declare_guardrails(self):
+        for name in ("horror.json", "kids_sheru_shorts.json"):
+            cfg = load(name)
+            self.assertTrue(cfg.get("guardrails"), f"{name} has no guardrails")
+
+    def test_kids_channel_forbids_scary_content(self):
+        rules = " ".join(load("kids_sheru_shorts.json")["guardrails"])
+        for banned in ("ভূত", "রক্ত", "অশ্লীল"):
+            self.assertIn(banned, rules, f"kids guardrails must ban {banned}")
+
+    def test_kids_channel_keeps_the_moral(self):
+        rules = " ".join(load("kids_sheru_shorts.json")["guardrails"])
+        self.assertIn("শিক্ষা", rules)
+
+    def test_horror_channel_requires_fiction_and_open_ending(self):
+        rules = " ".join(load("horror.json")["guardrails"])
+        self.assertIn("কাল্পনিক", rules)
+        self.assertIn("ওপেন এন্ডিং", rules)
+
+    def test_kids_idea_command_is_also_guarded(self):
+        idea = load("kids_sheru_shorts.json")["commands"]["/idea"]
+        self.assertIn("ভূত", idea)

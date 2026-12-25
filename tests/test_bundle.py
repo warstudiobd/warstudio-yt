@@ -144,3 +144,26 @@ class FormatSummaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShortReasonTests(unittest.TestCase):
+    def test_returns_the_last_meaningful_line(self):
+        out = "Traceback (most recent call last):\n  File 'x.py', line 1\nFileNotFoundError: token.json"
+        self.assertEqual(bundle.short_reason(out), "FileNotFoundError: token.json")
+
+    def test_ignores_trailing_blank_lines(self):
+        self.assertEqual(bundle.short_reason("first\nlast\n\n\n"), "last")
+
+    def test_empty_input_is_explained(self):
+        self.assertIn("বিস্তারিত", bundle.short_reason(""))
+        self.assertIn("বিস্তারিত", bundle.short_reason("   \n\n"))
+
+    def test_long_reasons_are_truncated(self):
+        out = "x" * 500
+        got = bundle.short_reason(out, limit=50)
+        self.assertEqual(len(got), 51)  # 50 chars + ellipsis
+        self.assertTrue(got.endswith("…"))
+
+    def test_multiline_output_keeps_only_the_verdict(self):
+        out = "Uploading... 10%\nUploading... 90%\nHttpError: quotaExceeded"
+        self.assertEqual(bundle.short_reason(out), "HttpError: quotaExceeded")
