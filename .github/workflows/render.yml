@@ -49,6 +49,22 @@ jobs:
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
+      - name: Report upload credentials
+        env:
+          HAS_YT: ${{ secrets.YT_TOKEN_JSON != '' }}
+          HAS_FB: ${{ secrets.FB_PAGE_TOKEN != '' }}
+        run: |
+          if [ "$HAS_YT" = "true" ]; then
+            echo "::notice::YouTube credentials: configured (YT_TOKEN_JSON)"
+          else
+            echo "::warning::YouTube credentials: MISSING — add the YT_TOKEN_JSON secret"
+          fi
+          if [ "$HAS_FB" = "true" ]; then
+            echo "::notice::Facebook credentials: configured (FB_PAGE_TOKEN)"
+          else
+            echo "::warning::Facebook credentials: MISSING — add the FB_PAGE_TOKEN secret"
+          fi
+
       - name: Prepare YouTube credentials
         if: ${{ github.event.inputs.upload_youtube == 'true' }}
         env:
