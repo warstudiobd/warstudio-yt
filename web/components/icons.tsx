@@ -63,6 +63,12 @@ export function CopyIcon(props: IconProps) {
 export function SparkleIcon(props: IconProps) {
   return <svg {...baseProps} {...props}><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><path d="M12 8.5 13.4 11 16 12l-2.6 1L12 15.5 10.6 13 8 12l2.6-1L12 8.5Z" /></svg>;
 }
+export function UsersIcon(props: IconProps) {
+  return <svg {...baseProps} {...props}><circle cx="9" cy="8" r="3.2" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0" /><path d="M16 5.2a3 3 0 0 1 0 5.6M17.5 14.5A5.5 5.5 0 0 1 21 20" /></svg>;
+}
+export function MailIcon(props: IconProps) {
+  return <svg {...baseProps} {...props}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></svg>;
+}
 export function YoutubeIcon(props: IconProps) {
   return <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...props}><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.2V8.8l5.2 3.2-5.2 3.2Z" /></svg>;
 }

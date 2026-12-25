@@ -316,6 +316,31 @@ svg { display: block; }
 .prompt-detail-meta { margin: 13px 0 0; color: #737b89; font-size: 10px; }
 .prompt-detail-meta code { color: #b9a487; font-family: inherit; }
 
+.team-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 16px; color: var(--muted); font-size: 11px; }
+.team-summary-item { display: inline-flex; align-items: center; gap: 7px; }
+.team-summary-dot { width: 7px; height: 7px; border-radius: 50%; }
+.team-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 18px 20px; }
+.team-card { display: flex; gap: 13px; min-width: 0; padding: 15px; background: linear-gradient(145deg, rgba(24,28,37,.92), rgba(16,19,26,.95)); border: 1px solid var(--border); border-radius: var(--radius-md); transition: transform .2s ease, border-color .2s ease; }
+.team-card:hover { transform: translateY(-1px); border-color: var(--border-strong); }
+.team-card-avatar { position: relative; flex: 0 0 auto; display: grid; place-items: center; width: 46px; height: 46px; overflow: hidden; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(244,182,107,.2); border-radius: 13px; }
+.team-card-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.team-card-initials { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+.team-card-status-dot { position: absolute; right: 2px; bottom: 2px; width: 10px; height: 10px; border: 2px solid #14171e; border-radius: 50%; }
+.team-card-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.team-card-name { overflow: hidden; color: #e9e5df; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.team-card-role { overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.team-card-email { display: inline-flex; align-items: center; gap: 5px; overflow: hidden; margin-top: 2px; color: #8e96a5; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.team-card-email:hover { color: var(--accent); }
+.team-card-email svg { flex: 0 0 auto; width: 11px; height: 11px; }
+.team-status-badge { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 3px 8px; border: 1px solid transparent; border-radius: 999px; font-size: 9px; font-weight: 650; }
+.team-status-dot { width: 5px; height: 5px; border-radius: 50%; }
+.team-status-active { color: #8ee0b7; background: rgba(113,215,163,.1); border-color: rgba(113,215,163,.16); }
+.team-status-away { color: #f2cd8f; background: rgba(244,182,107,.1); border-color: rgba(244,182,107,.16); }
+.team-status-offline { color: #9aa1ad; background: rgba(255,255,255,.05); border-color: var(--border); }
+.team-status-active .team-status-dot, .team-card-status-dot.team-status-active { background: #71d7a3; }
+.team-status-away .team-status-dot, .team-card-status-dot.team-status-away { background: #f4b66b; }
+.team-status-offline .team-status-dot, .team-card-status-dot.team-status-offline { background: #6f7785; }
+
 .site-footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-block: 28px 38px; color: #626a77; border-top: 1px solid var(--border); font-size: 10px; }
 .site-footer .brand-mark { width: 26px; height: 26px; border-radius: 8px; }
 .site-footer .brand-mark svg { width: 12px; height: 12px; }
@@ -333,6 +358,7 @@ svg { display: block; }
   .search-box { width: 100%; }
   .filter-tabs { width: 100%; }
   .prompt-grid { grid-template-columns: repeat(3, 1fr); }
+  .team-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
 @media (max-width: 720px) {
@@ -366,6 +392,7 @@ svg { display: block; }
   .pipeline-grid { grid-template-columns: 1fr; }
   .pipeline-step { min-height: 175px; }
   .prompt-grid { grid-template-columns: repeat(2, 1fr); }
+  .team-grid { grid-template-columns: repeat(2, 1fr); }
   .prompt-detail-header { align-items: flex-start; flex-direction: column; }
   .security-note { align-items: flex-start; flex-wrap: wrap; }
   .security-note a { margin-left: 35px; }
@@ -390,5 +417,6 @@ svg { display: block; }
   .filter-tab { padding-inline: 8px; }
   .library-meta { padding-inline: 14px; }
   .prompt-grid { grid-template-columns: 1fr; }
+  .team-grid { grid-template-columns: 1fr; }
   .prompt-flow { gap: 7px; }
 }

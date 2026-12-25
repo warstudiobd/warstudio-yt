@@ -19,7 +19,7 @@ npm run dev
 ## Supabase সেটআপ
 
 1. Supabase প্রজেক্টের **SQL Editor** খুলুন।
-2. [`supabase/videos.sql`](supabase/videos.sql)-এর সম্পূর্ণ SQL চালান।
+2. [`supabase/videos.sql`](supabase/videos.sql) এবং (Team ট্যাবের জন্য) [`supabase/team_members.sql`](supabase/team_members.sql)-এর সম্পূর্ণ SQL চালান।
 3. **Project Settings → API** থেকে Project URL ও `anon` public key নিন।
 4. `.env.local`-এ দিন:
 
@@ -57,6 +57,18 @@ python3 scripts/prompt_helper.py --command /idea # একটি প্রিস�
 python3 scripts/prompt_helper.py --json          # কন্ট্রাক্ট JSON
 python3 scripts/prompt_helper.py --context "Previous episode: The Signal"
 ```
+
+## Team tab (multi-user)
+
+ড্যাশবোর্ডের **Team** ট্যাবটি Supabase-এর `public.team_members` টেবিল থেকে দলের সদস্যদের তালিকা, ভূমিকা ও অবস্থা (active/away/offline) দেখায় — `videos`-এর মতো একই read-only anon-key + RLS মডেলে, কোনো browser write বা service-role key ছাড়াই। সার্চ ও status filter রয়েছে এবং আলাদা loading/empty/error state আছে।
+
+টেবিলটি তৈরি করতে Supabase SQL Editor-এ [`supabase/team_members.sql`](supabase/team_members.sql) চালান:
+
+```sql
+-- (team_members.sql-এর সম্পূর্ণ SQL)
+```
+
+সদস্য যোগ করতে (server-side, service-role key দিয়ে) `sync_stub.py`-এর মতো একটি upsert helper ব্যবহার করা যেতে পারে, অথবা Supabase Table Editor থেকে সরাসরি row যোগ করা যায়। `avatar_url` দিলে ছবি দেখায়, না থাকলে নামের initials avatar দেখায়।
 
 ## Vercel-এ ডিপ্লয়
 
