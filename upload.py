@@ -11,7 +11,22 @@ TOKEN_PATH = os.path.join(BASE_DIR, "token.json")
 
 
 def get_youtube_service():
-    creds = Credentials.from_authorized_user_file(TOKEN_PATH, SCOPES)
+    if not os.path.exists(TOKEN_PATH):
+        raise RuntimeError(
+            f"token.json পাওয়া যায়নি: {TOKEN_PATH}\n"
+            "auth.py চালিয়ে token.json তৈরি করুন, তারপর পুরো ফাইলের কন্টেন্ট "
+            "GitHub secret YT_TOKEN_JSON-এ পেস্ট করুন।\n"
+            "যাচাই: python check_credentials.py --token token.json"
+        )
+    try:
+        creds = Credentials.from_authorized_user_file(TOKEN_PATH, SCOPES)
+    except ValueError as exc:
+        raise RuntimeError(
+            f"token.json এর ফরম্যাট ঠিক নয়: {exc}\n"
+            "প্রয়োজনীয় ক্ষেত্র: refresh_token, client_id, client_secret — অর্থাৎ "
+            "auth.py থেকে তৈরি পুরো token.json, client_secret.json নয়।\n"
+            "যাচাই: python check_credentials.py --token token.json"
+        ) from exc
     if creds.expired and creds.refresh_token:
         creds.refresh(Request())
         with open(TOKEN_PATH, "w") as token:
