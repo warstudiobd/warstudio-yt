@@ -101,3 +101,41 @@ class FbTokenTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DiagnosisTests(unittest.TestCase):
+    """The report must name what was actually pasted, not just that it is wrong."""
+
+    def test_service_account_key_is_identified(self):
+        sa = {"type": "service_account", "project_id": "p", "private_key": "k",
+              "client_email": "x@p.iam.gserviceaccount.com", "client_id": "1"}
+        ok, msgs = cc.check_token_json(json.dumps(sa))
+        self.assertFalse(ok)
+        joined = " ".join(msgs)
+        self.assertIn("service account", joined)
+        self.assertIn("OAuth consent", joined)
+
+    def test_bare_access_token_is_identified(self):
+        ok, msgs = cc.check_token_json(
+            json.dumps({"access_token": "ya29.x", "expires_in": 3599, "token_type": "Bearer"})
+        )
+        self.assertFalse(ok)
+        self.assertIn("access token", " ".join(msgs))
+
+    def test_present_keys_are_listed(self):
+        ok, msgs = cc.check_token_json(json.dumps({"token": "x", "token_uri": "y"}))
+        joined = " ".join(msgs)
+        self.assertIn("পাওয়া গেল কীগুলো", joined)
+        self.assertIn("token_uri", joined)
+
+    def test_key_names_are_not_secret_values(self):
+        ok, msgs = cc.check_token_json(json.dumps(GOOD_TOKEN))
+        joined = " ".join(msgs)
+        for secret in ("ya29.secret-access-token", "1//secret-refresh", "GOCSPX-secret"):
+            self.assertNotIn(secret, joined)
+
+    def test_long_key_list_is_truncated(self):
+        data = {f"field_{i}": "v" for i in range(30)}
+        data.update({"refresh_token": "r", "client_id": "i", "client_secret": "s"})
+        _, msgs = cc.check_token_json(json.dumps(data))
+        self.assertIn("…", " ".join(msgs))

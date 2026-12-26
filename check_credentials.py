@@ -63,13 +63,32 @@ def check_token_json(raw: str) -> tuple[bool, list[str]]:
     if not isinstance(data, dict):
         return False, ["টোকেন JSON অবজেক্ট নয়।"]
 
+    # Report the keys that ARE present. Key names are not secrets, and seeing
+    # them is usually enough to recognise what was pasted by mistake.
+    keys = sorted(data.keys())
+    messages.append("পাওয়া গেল কীগুলো: " + ", ".join(keys[:14]) + ("…" if len(keys) > 14 else ""))
+
     wrapper = next((k for k in CLIENT_SECRET_WRAPPERS if k in data), None)
     if wrapper:
-        return False, [
+        return False, messages + [
             f"এটি token.json নয় — এটি Google Cloud-এর OAuth client ফাইল "
             f"('{wrapper}' কী আছে)।",
             "auth.py চালিয়ে যে token.json তৈরি হয় সেটি পেস্ট করতে হবে, "
             "client_secret.json নয়।",
+        ]
+
+    if data.get("type") == "service_account":
+        return False, messages + [
+            "এটি service account কী, token.json নয়।",
+            "service account দিয়ে ব্যক্তিগত YouTube চ্যানেলে আপলোড করা যায় না — "
+            "এর জন্য OAuth consent flow লাগে, অর্থাৎ auth.py চালাতে হবে।",
+        ]
+
+    if data.get("access_token") and not data.get("refresh_token"):
+        return False, messages + [
+            "এটি শুধু access token, token.json নয়।",
+            "access token কয়েক ঘণ্টায় শেষ হয়ে যায় এবং এর সাথে "
+            "refresh_token/client_id/client_secret থাকে না।",
         ]
 
     missing = [f for f in REQUIRED_TOKEN_FIELDS if not data.get(f)]
