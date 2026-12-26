@@ -192,3 +192,42 @@ class DurationTests(unittest.TestCase):
         # The whole point of the horror config is a 10-20 minute video.
         r = make_report(duration_sec=1200)
         self.assertEqual(bundle._format_duration(r["duration_sec"]), "20:00")
+
+
+class ShortReasonChainedTests(unittest.TestCase):
+    """A multi-line exception message must survive, not collapse to its last line."""
+
+    def test_keeps_the_whole_exception_message(self):
+        err = (
+            "Traceback (most recent call last):\n"
+            '  File "upload.py", line 20, in get_youtube_service\n'
+            "ValueError: bad format\n"
+            "\n"
+            "The above exception was the direct cause of the following exception:\n"
+            "\n"
+            "Traceback (most recent call last):\n"
+            '  File "upload.py", line 21, in get_youtube_service\n'
+            "RuntimeError: token.json এর ফরম্যাট ঠিক নয়\n"
+            "প্রয়োজনীয় ক্ষেত্র: refresh_token, client_id, client_secret\n"
+            "যাচাই: python check_credentials.py --token token.json\n"
+        )
+        got = bundle.short_reason(err)
+        self.assertTrue(got.startswith("RuntimeError: token.json এর ফরম্যাট ঠিক নয়"))
+        self.assertIn("refresh_token", got)
+        self.assertIn("check_credentials.py", got)
+        # The chained ValueError and the traceback frames are noise here.
+        self.assertNotIn("Traceback", got)
+
+    def test_uses_the_last_exception_when_chained(self):
+        err = "ValueError: first\n\nThe above exception was the direct cause:\nRuntimeError: second"
+        self.assertTrue(bundle.short_reason(err).startswith("RuntimeError: second"))
+
+    def test_single_line_exception_is_unchanged(self):
+        self.assertEqual(bundle.short_reason("HttpError: quotaExceeded"), "HttpError: quotaExceeded")
+
+    def test_dotted_exception_type_matches(self):
+        self.assertTrue(bundle.short_reason("google.auth.exceptions.RefreshError: invalid_grant")
+                        .startswith("google.auth.exceptions.RefreshError"))
+
+    def test_plain_output_without_exception_falls_back_to_last_line(self):
+        self.assertEqual(bundle.short_reason("step one\nstep two"), "step two")

@@ -13,6 +13,7 @@ not the uploads succeeded.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 # File names inside out/. The render workflow globs these exact prefixes to
@@ -104,17 +105,32 @@ def write_bundle(
     return written
 
 
-def short_reason(text: str, limit: int = 300) -> str:
-    """Pull the one line that actually explains a failure out of a log.
+# A Python traceback ends with something like "RuntimeError: the message".
+_EXCEPTION_LINE = re.compile(
+    r"^[A-Za-z_][\w.]*(?:Error|Exception|Warning|Interrupt)\b:?\s*(.*)$"
+)
 
-    A failed subprocess usually ends with a traceback whose final line is the
-    real message; everything before it is noise. Keeping just that line means
-    the report says *why* an upload failed instead of only that it did.
+
+def short_reason(text: str, limit: int = 300) -> str:
+    """Pull the part of a log that actually explains a failure.
+
+    A failed subprocess usually ends with a traceback, and the useful part is
+    the exception line plus whatever follows it — a multi-line exception message
+    would otherwise be reduced to its last line, which is often just the closing
+    pointer rather than the diagnosis.
     """
     lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
     if not lines:
         return "কোনো বিস্তারিত পাওয়া যায়নি"
-    reason = lines[-1]
+
+    # Use the *last* exception line: with "raise ... from exc" the traceback
+    # carries two, and the final one is the one that actually stopped the run.
+    start = None
+    for i, line in enumerate(lines):
+        if _EXCEPTION_LINE.match(line):
+            start = i
+    reason = " ".join(lines[start:]) if start is not None else lines[-1]
+
     if len(reason) > limit:
         reason = reason[:limit] + "…"
     return reason
