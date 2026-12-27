@@ -1,0 +1,20 @@
+{
+  "alu": {
+    "prompt": "Cute 3D Pixar-style animated potato character with expressive big eyes, eyebrows, tiny arms and legs, kitchen counter, vertical 9:16",
+    "voice_model": "kokoro",
+    "pitch": -2,
+    "speed": 1.0
+  },
+  "pyaj": {
+    "prompt": "Cute 3D Pixar-style animated red onion character with cheeky smug expression, big cartoon eyes, tiny arms and legs, kitchen counter, vertical 9:16",
+    "voice_model": "kokoro",
+    "pitch": 3,
+    "speed": 1.05
+  },
+  "sheru": {
+    "prompt": "Cute 3D Pixar-style white lion cub comedy character, expressive eyes, cozy living room, vertical 9:16",
+    "voice_model": "kokoro",
+    "pitch": 1,
+    "speed": 1.0
+  }
+}

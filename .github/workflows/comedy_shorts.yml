@@ -1,0 +1,27 @@
+name: Comedy Shorts Pipeline
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-short:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install Python deps
+        run: pip install requests
+      - name: Generate assets via Free.ai
+        env:
+          FREE_AI_API_KEY: ${{ secrets.FREE_AI_API_KEY }}
+        run: python shorts_comedy/generate_assets.py
+      - name: Assemble 1080x1920 short
+        run: python shorts_comedy/assemble_short.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comedy-short
+          path: shorts_comedy/out/final_short.mp4
