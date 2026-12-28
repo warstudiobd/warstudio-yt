@@ -147,11 +147,16 @@ jobs:
             echo "::warning title=Upload report::No report_<stamp>.json was produced."
           fi
 
-      - name: Upload rendered media (auto-deletes after 1 day)
+      - name: Upload rendered media
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rendered-media-${{ github.event.inputs.category || 'horror' }}
           path: artifacts/*
-          retention-days: 1
+          # 90 days, not 1. Uploads are currently blocked on the YT_TOKEN_JSON
+          # and FB_PAGE_TOKEN secrets, so these artifacts ARE the delivery
+          # mechanism — a 1-day window silently destroyed episodes the user had
+          # not downloaded yet. Once the secrets work and uploads land, drop
+          # this back to 1 so storage does not accumulate.
+          retention-days: 90
           if-no-files-found: ignore
