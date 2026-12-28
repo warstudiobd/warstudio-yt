@@ -101,7 +101,7 @@ class BuildThumbnailTests(unittest.TestCase):
             with Image.open(path) as im:
                 self.assertEqual(im.size, (w, h))
                 # A blank or near-blank card means the text never drew.
-                greys = list(im.convert("L").getdata())
+                greys = list(im.convert("L").tobytes())
                 self.assertGreater(max(greys) - min(greys), 60, f"{name} card looks blank")
 
     @unittest.skipUnless(FONT, "no Bengali font available")
