@@ -313,3 +313,45 @@ class EncodePipelineTests(unittest.TestCase):
             capture_output=True, text=True,
         )
         self.assertNotEqual(result.returncode, 0)
+
+
+class WaitStepTests(unittest.TestCase):
+    """The post-push health check.
+
+    Pushing to the Space only queues a build; without this step the workflow
+    reports success even when the Space then fails to build, which is exactly
+    how a broken deploy stays invisible.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        path = ROOT / ".github" / "workflows" / "deploy-blender-hf.yml"
+        cls.steps = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]["deploy"]["steps"]
+        cls.wait = next((s for s in cls.steps if s.get("name", "").startswith("Wait for")), None)
+
+    def test_the_wait_step_exists(self):
+        self.assertIsNotNone(self.wait, "the post-push health check step is missing")
+
+    def test_it_polls_the_health_endpoint(self):
+        self.assertIn("/health", self.wait["run"])
+
+    def test_it_derives_the_hf_hostname_from_the_space_id(self):
+        # HF serves username/spacename at username-spacename.hf.space.
+        self.assertIn('${HF_SPACE_ID%%/*}', self.wait["run"])
+        self.assertIn('${HF_SPACE_ID#*/}', self.wait["run"])
+
+    def test_a_timeout_warns_rather_than_fails(self):
+        # The push already succeeded; the Space may still be building.
+        self.assertIn("::warning title=HF Space::", self.wait["run"])
+        self.assertNotIn("::error title=HF Space::", self.wait["run"])
+
+    def test_it_links_the_build_log(self):
+        self.assertIn("/logs", self.wait["run"])
+
+    def test_it_polls_long_enough_for_the_blender_download(self):
+        # 20 minutes: the first build fetches a several-hundred-MB tarball.
+        self.assertIn("1200", self.wait["run"])
+
+    def test_the_wait_step_comes_after_the_push(self):
+        names = [s.get("name", "") for s in self.steps]
+        self.assertLess(names.index("Push to Hugging Face Space"), names.index(self.wait["name"]))

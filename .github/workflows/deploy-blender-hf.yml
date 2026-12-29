@@ -83,3 +83,30 @@ jobs:
           echo "::notice title=HF Space::https://huggingface.co/spaces/${HF_SPACE_ID}"
           echo "The Space rebuilds on its own after the push. Check the status there;"
           echo "the first build installs Blender, which takes several minutes."
+
+      - name: Wait for the Space to come up
+        env:
+          HF_SPACE_ID: ${{ vars.HF_SPACE_ID }}
+        run: |
+          set -uo pipefail
+          host="${HF_SPACE_ID%%/*}-${HF_SPACE_ID#*/}.hf.space"
+          url="https://${host}/health"
+
+          echo "Waiting for ${url}"
+          # The first build downloads a several-hundred-MB Blender tarball, so
+          # this polls for up to 20 minutes. Failure here is a warning rather
+          # than an error: the Space can still finish building after this job
+          # has ended, and the push itself already succeeded.
+          deadline=$(( $(date +%s) + 1200 ))
+          while [ "$(date +%s)" -lt "${deadline}" ]; do
+            body="$(curl -sS --max-time 15 "${url}" 2>/dev/null || true)"
+            if echo "${body}" | grep -q '"status":"ok"'; then
+              echo "::notice title=HF Space::${url} is live"
+              exit 0
+            fi
+            sleep 20
+          done
+
+          echo "::warning title=HF Space::${url} did not answer within 20 minutes."
+          echo "The push succeeded, so check the build log at"
+          echo "https://huggingface.co/spaces/${HF_SPACE_ID}/logs"
