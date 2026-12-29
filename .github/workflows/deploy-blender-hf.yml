@@ -1,0 +1,85 @@
+name: Deploy Blender Renderer to Hugging Face
+
+# Pushes the contents of hf_space/ to the root of a Hugging Face Space.
+#
+# HF Spaces read their files from the repository root, so hf_space/ is copied
+# out and its *contents* are what get committed — pushing the folder itself
+# would put the Dockerfile one level too deep and the Space would fail to build.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'hf_space/**'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate configuration
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: ${{ vars.HF_SPACE_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::error::HF_TOKEN secret is not set. Add a Hugging Face token with write access."
+            exit 1
+          fi
+          if [ -z "${HF_SPACE_ID:-}" ]; then
+            echo "::error::HF_SPACE_ID repository variable is not set. Expected format: username/space-name"
+            exit 1
+          fi
+          if [ ! -d hf_space ]; then
+            echo "::error::hf_space/ directory is missing from this checkout."
+            exit 1
+          fi
+          for required in Dockerfile app.py README.md; do
+            if [ ! -f "hf_space/${required}" ]; then
+              echo "::error::hf_space/${required} is missing."
+              exit 1
+            fi
+          done
+          echo "Deploying to https://huggingface.co/spaces/${HF_SPACE_ID}"
+
+      - name: Push to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: ${{ vars.HF_SPACE_ID }}
+        run: |
+          set -euo pipefail
+
+          git config --global user.name "warstudiobd"
+          git config --global user.email "bot@warstudio.site"
+          git config --global init.defaultBranch main
+
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "${workdir}"' EXIT
+
+          # Copy the contents, not the folder — HF reads from the repo root.
+          cp -R hf_space/. "${workdir}/"
+
+          cd "${workdir}"
+          git init -q
+          git add -A
+          git commit -q -m "Deploy from ${GITHUB_REPOSITORY}@${GITHUB_SHA:0:7}"
+
+          # Force push: the Space is generated from this folder, so local-only
+          # files on the HF side should not survive a deploy.
+          git remote add space "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_ID}"
+          git push --force space main
+
+      - name: Report deployment
+        env:
+          HF_SPACE_ID: ${{ vars.HF_SPACE_ID }}
+        run: |
+          echo "::notice title=HF Space::https://huggingface.co/spaces/${HF_SPACE_ID}"
+          echo "The Space rebuilds on its own after the push. Check the status there;"
+          echo "the first build installs Blender, which takes several minutes."
